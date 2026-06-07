@@ -1,0 +1,17 @@
+.env
+.DS_Store
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+.venv/
+.pytest_cache/
+.ruff_cache/
+
+# Never commit tokens
+*.json
+!pyproject.toml
+!**/fixtures/*.json
+
+# ToS export drop folder
+exports/

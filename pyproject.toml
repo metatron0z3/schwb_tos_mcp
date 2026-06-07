@@ -1,0 +1,43 @@
+[project]
+name = "thinkorswim-mcp"
+version = "0.1.0"
+description = "Options-trading research MCP server built on the Charles Schwab Trader API"
+requires-python = ">=3.11"
+dependencies = [
+    "schwab-py>=1.4.0",
+    "fastmcp>=2.0.0",
+    "fastapi>=0.111.0",
+    "uvicorn[standard]>=0.30.0",
+    "numpy>=1.26.0",
+    "scipy>=1.13.0",
+    "pandas>=2.2.0",
+    "httpx>=0.27.0",
+    "pydantic>=2.7.0",
+    "python-dotenv>=1.0.0",
+    "watchdog>=4.0.0",
+]
+
+[project.optional-dependencies]
+quant = ["py-vollib>=1.0.1"]
+tos = ["pyautogui>=0.9.54", "Pillow>=10.0.0"]
+dev = ["pytest>=8.2.0", "pytest-asyncio>=0.23.0", "ruff>=0.4.0"]
+
+[project.scripts]
+tos-mcp = "tos_mcp.server:main"
+tos-api = "tos_api.main:main"
+tos-auth = "tos_core.auth:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
