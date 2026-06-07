@@ -15,6 +15,9 @@ dependencies = [
     "pydantic>=2.7.0",
     "python-dotenv>=1.0.0",
     "watchdog>=4.0.0",
+    "psycopg2-binary>=2.9.0",
+    "apscheduler>=3.10.0",
+    "pytz>=2024.1",
 ]
 
 [project.optional-dependencies]
@@ -26,10 +29,15 @@ dev = ["pytest>=8.2.0", "pytest-asyncio>=0.23.0", "ruff>=0.4.0"]
 tos-mcp = "tos_mcp.server:main"
 tos-api = "tos_api.main:main"
 tos-auth = "tos_core.auth:main"
+tos-scheduler = "tos_core.collectors.scheduler:main"
+tos-db-init = "tos_core.db.migrations:init_all"
 
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["tos_core", "tos_mcp", "tos_api", "tos_export_worker"]
 
 [tool.ruff]
 line-length = 100

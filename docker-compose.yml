@@ -1,0 +1,42 @@
+services:
+  tos-questdb:
+    image: questdb/questdb:8.2.1
+    container_name: tos-questdb
+    ports:
+      - "9100:9000"   # HTTP API (query, ILP HTTP write)
+      - "9009:9009"   # ILP TCP
+      - "8812:8812"   # PostgreSQL wire protocol
+    volumes:
+      - tos_questdb_data:/var/lib/questdb
+    environment:
+      - QDB_HTTP_BIND_TO=0.0.0.0:9000
+      - QDB_LINE_TCP_BIND_TO=0.0.0.0:9009
+      - QDB_PG_BIND_TO=0.0.0.0:8812
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  tos-postgres:
+    image: postgres:16-alpine
+    container_name: tos-postgres
+    ports:
+      - "5433:5432"
+    volumes:
+      - tos_postgres_data:/var/lib/postgresql/data
+    environment:
+      - POSTGRES_USER=tos
+      - POSTGRES_PASSWORD=tos
+      - POSTGRES_DB=tos
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tos"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  tos_questdb_data:
+  tos_postgres_data:

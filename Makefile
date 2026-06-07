@@ -1,4 +1,4 @@
-.PHONY: auth smoke test lint serve-mcp serve-api install
+.PHONY: auth smoke test lint serve-mcp serve-api install db-up db-down db-init collect backfill
 
 install:
 	uv sync --all-extras
@@ -25,3 +25,23 @@ serve-mcp:
 # Run the FastAPI sidecar for marketai integration (Phase 4)
 serve-api:
 	uv run uvicorn tos_api.main:app --reload --port 8181
+
+# Start QuestDB (port 9100 HTTP, 9009 ILP) and PostgreSQL (port 5433)
+db-up:
+	docker compose up -d
+
+# Stop databases
+db-down:
+	docker compose down
+
+# Create all QuestDB and PostgreSQL tables, seed watchlist
+db-init:
+	uv run python -m tos_core.db.migrations
+
+# Run the data collection scheduler (chain snapshots, bars, IV surface)
+collect:
+	uv run python -m tos_core.collectors.scheduler
+
+# Backfill historical data for a symbol: make backfill SYMBOL=TSLA
+backfill:
+	uv run python -m tos_core.collectors.backfill $(SYMBOL)
