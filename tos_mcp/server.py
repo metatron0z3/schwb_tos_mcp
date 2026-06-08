@@ -492,6 +492,150 @@ def get_earnings_calendar(
     return {"count": len(rows), "events": rows}
 
 
+# ── UOA lifecycle tools ───────────────────────────────────────────────────────
+
+@mcp.tool()
+def uoa_register_trade_batch(requests: list[dict]) -> dict:
+    """Register a batch of UOA trade requests from the unusual-option-volume repo.
+
+    Each request dict must include: trade_key, ticker, primary_trade_date,
+    requested_start_date, and optionally legs (list of leg dicts).
+
+    Upserts rows into uoa_trade_requests and uoa_trade_legs.
+    Returns registration counts and any per-row errors.
+    """
+    from tos_core.uoa_lifecycle import register_trade_batch
+    return register_trade_batch(requests)
+
+
+@mcp.tool()
+def uoa_resolve_trade_legs(trade_key: str | None = None) -> dict:
+    """Resolve pending trade legs to Schwab option symbols via the live chain.
+
+    - trade_key: if provided, resolves only legs for that trade; otherwise all pending legs
+    - Updates uoa_trade_legs with schwab_option_symbol and resolution_status
+    - Emits audit rows for inexact strike matches and failures
+    """
+    from tos_core.uoa_lifecycle import resolve_trade_leg_symbols
+    return resolve_trade_leg_symbols(trade_key)
+
+
+@mcp.tool()
+def uoa_collect_trade_validation_data(trade_key: str) -> dict:
+    """Collect live chain evidence for all legs of a UOA trade.
+
+    Fetches bid/ask/mark/Greeks and writes to uoa_trade_validation_evidence_snapshots.
+    Exports evidence only — no validation decisions are made here.
+
+    Returns counts of evidence rows written and any data quality audit rows.
+    """
+    from tos_core.uoa_lifecycle import collect_trade_validation_data
+    return collect_trade_validation_data(trade_key)
+
+
+@mcp.tool()
+def uoa_export_trade_validation_data(trade_keys: list[str] | None = None) -> dict:
+    """Export validation evidence for one or more trades in the UOA repo import shape.
+
+    - trade_keys: list of trade_key strings; if omitted, exports all trades
+    - Returns shape: {generated_at, source, records: [{trade_key, ticker,
+      primary_trade_date, expiry_date, request, legs, validation_market_data}]}
+    """
+    from tos_core.uoa_lifecycle import export_trade_validation_data
+    return export_trade_validation_data(trade_keys)
+
+
+@mcp.tool()
+def uoa_collect_trade_lifecycle(trade_key: str, refresh: bool = False) -> dict:
+    """Collect option mark/Greeks path and underlying bars for a trade's full lifecycle.
+
+    For live contracts: fetches current chain snapshot.
+    For expired contracts: reads from options_chain_snapshots in QuestDB.
+    Writes uoa_option_lifecycle_snapshots and uoa_underlying_lifecycle_bars.
+
+    Never silently falls back to intrinsic value — emits explicit audit gaps
+    if historical marks are unavailable.
+    """
+    from tos_core.uoa_lifecycle import collect_trade_lifecycle
+    return collect_trade_lifecycle(trade_key, refresh=refresh)
+
+
+@mcp.tool()
+def uoa_collect_trade_lifecycle_batch(
+    limit: int | None = None,
+    status: str = "registered",
+) -> dict:
+    """Collect lifecycle data for multiple trades with the given status.
+
+    - limit: max number of trades to process
+    - status: uoa_trade_requests.status filter (default: 'registered')
+
+    Returns per-trade results and counts.
+    """
+    from tos_core.uoa_lifecycle import collect_trade_lifecycle_batch
+    return collect_trade_lifecycle_batch(limit=limit, status=status)
+
+
+@mcp.tool()
+def uoa_get_trade_lifecycle(trade_key: str) -> dict:
+    """Get the full lifecycle data for a single UOA trade.
+
+    Returns: request metadata, legs, option lifecycle snapshots,
+    underlying bars, computed metrics, and quality audit rows.
+    """
+    from tos_core.uoa_lifecycle import get_trade_lifecycle
+    return get_trade_lifecycle(trade_key)
+
+
+@mcp.tool()
+def uoa_export_trade_lifecycle_batch(
+    trade_keys: list[str] | None = None,
+    tags_any: list[str] | None = None,
+) -> dict:
+    """Export full lifecycle data for multiple trades in the UOA repo import shape.
+
+    - trade_keys: filter to specific trades (optional)
+    - tags_any: filter to trades with any of these sector_tags (optional)
+
+    Returns shape: {generated_at, source, records: [{trade_key, ticker,
+    primary_trade_date, expiry_date, request, legs, validation_market_data,
+    option_lifecycle_snapshots, underlying_lifecycle_bars, lifecycle_metrics,
+    quality_audit}]}
+    """
+    from tos_core.uoa_lifecycle import export_trade_lifecycle_batch
+    return export_trade_lifecycle_batch(trade_keys=trade_keys, tags_any=tags_any)
+
+
+@mcp.tool()
+def uoa_compute_lifecycle_metrics(
+    trade_key: str,
+    metric_version: str = "uoa-lifecycle-v1",
+) -> dict:
+    """Compute lifecycle P&L metrics for a UOA trade from collected snapshots.
+
+    Computes: max_profit, max_loss, first_profitable_mark_ts, stop/take-profit
+    thresholds (50%/100%), expired_itm, expired_worthless, data_quality_score.
+
+    Uses actual mark path only. Flags explicitly when historical marks are
+    unavailable rather than falling back to intrinsic value.
+    """
+    from tos_core.uoa_lifecycle import compute_uoa_lifecycle_metrics
+    return compute_uoa_lifecycle_metrics(trade_key, metric_version=metric_version)
+
+
+@mcp.tool()
+def uoa_data_quality_report(trade_key: str | None = None) -> dict:
+    """Return data quality audit rows for UOA trades.
+
+    - trade_key: if provided, returns audit rows for that trade only;
+      otherwise returns the 500 most recent audit rows across all trades.
+
+    Each row includes: trade_key, ticker, check_name, severity, message, details.
+    """
+    from tos_core.uoa_lifecycle import data_quality_report
+    return data_quality_report(trade_key)
+
+
 @mcp.tool()
 def trigger_chain_snapshot(symbol: str) -> dict:
     """Trigger an on-demand chain snapshot for a symbol (outside the normal 5-min schedule).

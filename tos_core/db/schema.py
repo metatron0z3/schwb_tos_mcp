@@ -173,6 +173,98 @@ QUESTDB_TABLES: list[str] = [
         underlying_vol_ratio    DOUBLE
     ) TIMESTAMP(trade_date) PARTITION BY MONTH WAL;
     """,
+
+    # ── UOA lifecycle tables ──────────────────────────────────────────────────
+
+    """
+    CREATE TABLE IF NOT EXISTS uoa_trade_validation_evidence_snapshots (
+        snapshot_ts             TIMESTAMP,
+        trade_key               SYMBOL,
+        ticker                  SYMBOL,
+        leg_index               INT,
+        requested_expiry        DATE,
+        requested_strike        DOUBLE,
+        requested_option_type   SYMBOL,
+        matched_expiry          DATE,
+        matched_strike          DOUBLE,
+        matched_option_type     SYMBOL,
+        schwab_option_symbol    SYMBOL,
+        match_status            SYMBOL,
+        bid                     DOUBLE,
+        ask                     DOUBLE,
+        last                    DOUBLE,
+        mark                    DOUBLE,
+        mid                     DOUBLE,
+        implied_vol             DOUBLE,
+        delta                   DOUBLE,
+        gamma                   DOUBLE,
+        theta                   DOUBLE,
+        vega                    DOUBLE,
+        rho                     DOUBLE,
+        volume                  LONG,
+        open_interest           LONG,
+        underlying_price        DOUBLE,
+        evidence_source         SYMBOL,
+        quality_flags           STRING
+    ) TIMESTAMP(snapshot_ts) PARTITION BY DAY WAL;
+    """,
+
+    """
+    CREATE TABLE IF NOT EXISTS uoa_option_lifecycle_snapshots (
+        snapshot_ts             TIMESTAMP,
+        trade_key               SYMBOL,
+        ticker                  SYMBOL,
+        leg_index               INT,
+        schwab_option_symbol    SYMBOL,
+        expiry                  DATE,
+        strike                  DOUBLE,
+        option_type             SYMBOL,
+        side                    SYMBOL,
+        days_since_trade        INT,
+        days_to_expiry          INT,
+        bid                     DOUBLE,
+        ask                     DOUBLE,
+        last                    DOUBLE,
+        mark                    DOUBLE,
+        mid                     DOUBLE,
+        open_price              DOUBLE,
+        high_price              DOUBLE,
+        low_price               DOUBLE,
+        close_price             DOUBLE,
+        volume                  LONG,
+        open_interest           LONG,
+        implied_vol             DOUBLE,
+        delta                   DOUBLE,
+        gamma                   DOUBLE,
+        theta                   DOUBLE,
+        vega                    DOUBLE,
+        rho                     DOUBLE,
+        underlying_price        DOUBLE,
+        intrinsic_value         DOUBLE,
+        extrinsic_value         DOUBLE,
+        mark_profit_per_share   DOUBLE,
+        mark_return_pct         DOUBLE,
+        bid_ask_spread_pct      DOUBLE,
+        data_source             SYMBOL,
+        quality_flags           STRING
+    ) TIMESTAMP(snapshot_ts) PARTITION BY DAY WAL;
+    """,
+
+    """
+    CREATE TABLE IF NOT EXISTS uoa_underlying_lifecycle_bars (
+        bar_ts      TIMESTAMP,
+        trade_key   SYMBOL,
+        ticker      SYMBOL,
+        resolution  SYMBOL,
+        open        DOUBLE,
+        high        DOUBLE,
+        low         DOUBLE,
+        close       DOUBLE,
+        volume      LONG,
+        vwap        DOUBLE,
+        source      SYMBOL
+    ) TIMESTAMP(bar_ts) PARTITION BY DAY WAL;
+    """,
 ]
 
 # ── PostgreSQL DDL ────────────────────────────────────────────────────────────
@@ -299,6 +391,136 @@ POSTGRES_TABLES: list[str] = [
         PRIMARY KEY (symbol, earnings_date)
     );
     """,
+
+    # ── UOA lifecycle tables ──────────────────────────────────────────────────
+
+    """
+    CREATE TABLE IF NOT EXISTS uoa_trade_requests (
+        trade_key               VARCHAR(80) PRIMARY KEY,
+        uoa_uuid                UUID,
+        ticker                  VARCHAR(20) NOT NULL,
+        primary_trade_date      DATE NOT NULL,
+        video_release_date      DATE,
+        underlying              TEXT,
+        sector_tags             TEXT[],
+        source_video            JSONB,
+        selected_trade_role     VARCHAR(50),
+        requested_start_date    DATE NOT NULL,
+        requested_end_date      DATE,
+        expiry_date             DATE,
+        request_payload         JSONB NOT NULL,
+        status                  VARCHAR(30) DEFAULT 'registered',
+        created_at              TIMESTAMPTZ DEFAULT NOW(),
+        updated_at              TIMESTAMPTZ DEFAULT NOW()
+    );
+    CREATE INDEX IF NOT EXISTS idx_uoa_trade_requests_ticker_date
+        ON uoa_trade_requests(ticker, primary_trade_date);
+    CREATE INDEX IF NOT EXISTS idx_uoa_trade_requests_status
+        ON uoa_trade_requests(status);
+    """,
+
+    """
+    CREATE TABLE IF NOT EXISTS uoa_trade_legs (
+        id                          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        trade_key                   VARCHAR(80) REFERENCES uoa_trade_requests(trade_key)
+                                        ON DELETE CASCADE,
+        ticker                      VARCHAR(20),
+        leg_index                   INT NOT NULL,
+        side                        VARCHAR(10) NOT NULL,
+        option_type                 CHAR(1) NOT NULL,
+        strike                      DOUBLE PRECISION NOT NULL,
+        expiry                      DATE NOT NULL,
+        reported_price_per_share    DOUBLE PRECISION,
+        reported_price_per_contract DOUBLE PRECISION,
+        quantity_contracts          DOUBLE PRECISION,
+        source_symbol_text          TEXT,
+        schwab_option_symbol        VARCHAR(120),
+        resolved_at                 TIMESTAMPTZ,
+        resolution_status           VARCHAR(30) DEFAULT 'pending',
+        resolution_notes            TEXT,
+        UNIQUE (trade_key, leg_index)
+    );
+    CREATE INDEX IF NOT EXISTS idx_uoa_trade_legs_contract
+        ON uoa_trade_legs(schwab_option_symbol);
+    """,
+
+    """
+    CREATE TABLE IF NOT EXISTS uoa_trade_validation_data_requests (
+        trade_key           VARCHAR(80) PRIMARY KEY
+                                REFERENCES uoa_trade_requests(trade_key) ON DELETE CASCADE,
+        requested_at        TIMESTAMPTZ DEFAULT NOW(),
+        status              VARCHAR(30) DEFAULT 'queued',
+        request_payload     JSONB NOT NULL,
+        evidence_summary    JSONB,
+        error               TEXT,
+        updated_at          TIMESTAMPTZ DEFAULT NOW()
+    );
+    """,
+
+    """
+    CREATE TABLE IF NOT EXISTS uoa_collection_jobs (
+        id                  UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        job_type            VARCHAR(40) NOT NULL,
+        status              VARCHAR(30) NOT NULL DEFAULT 'queued',
+        input_payload       JSONB NOT NULL,
+        output_payload      JSONB,
+        records_requested   INT DEFAULT 0,
+        records_succeeded   INT DEFAULT 0,
+        records_failed      INT DEFAULT 0,
+        error               TEXT,
+        created_at          TIMESTAMPTZ DEFAULT NOW(),
+        started_at          TIMESTAMPTZ,
+        finished_at         TIMESTAMPTZ
+    );
+    """,
+
+    """
+    CREATE TABLE IF NOT EXISTS uoa_data_quality_audit (
+        id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        trade_key   VARCHAR(80),
+        ticker      VARCHAR(20),
+        check_name  VARCHAR(80),
+        severity    VARCHAR(20),
+        message     TEXT,
+        details     JSONB,
+        created_at  TIMESTAMPTZ DEFAULT NOW()
+    );
+    """,
+
+    """
+    CREATE EXTENSION IF NOT EXISTS "pgcrypto";
+    CREATE TABLE IF NOT EXISTS uoa_lifecycle_metrics (
+        id                              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        computed_at                     TIMESTAMPTZ DEFAULT NOW(),
+        trade_key                       VARCHAR(80) NOT NULL,
+        ticker                          VARCHAR(20),
+        metric_version                  VARCHAR(50),
+        complete_through_expiry         BOOLEAN,
+        first_profitable_mark_ts        TIMESTAMPTZ,
+        profitable_snapshot_count       BIGINT,
+        profitable_period_count         INT,
+        max_mark_profit_per_share       DOUBLE PRECISION,
+        max_mark_profit_ts              TIMESTAMPTZ,
+        max_mark_return_pct             DOUBLE PRECISION,
+        max_adverse_mark_loss_per_share DOUBLE PRECISION,
+        max_adverse_mark_ts             TIMESTAMPTZ,
+        entry_mark                      DOUBLE PRECISION,
+        entry_bid                       DOUBLE PRECISION,
+        entry_ask                       DOUBLE PRECISION,
+        exit_mark_at_expiry             DOUBLE PRECISION,
+        expired_itm                     BOOLEAN,
+        expired_worthless               BOOLEAN,
+        stop_50pct_hit                  BOOLEAN,
+        stop_50pct_first_ts             TIMESTAMPTZ,
+        take_profit_50pct_hit           BOOLEAN,
+        take_profit_100pct_hit          BOOLEAN,
+        data_quality_score              DOUBLE PRECISION,
+        quality_flags                   TEXT,
+        UNIQUE (trade_key, metric_version)
+    );
+    CREATE INDEX IF NOT EXISTS idx_uoa_lifecycle_metrics_trade_key
+        ON uoa_lifecycle_metrics(trade_key);
+    """,
 ]
 
 def _w(sym: str, pri: int, sec: str, tier: str) -> dict:
@@ -319,4 +541,6 @@ WATCHLIST_SEED: list[dict] = [
     _w("TLT",  3, "ETF", "large"),
     _w("SPX",  2, "Index", "mega"),
     _w("SPXW", 2, "Index", "mega"),
+    _w("PLTR", 2, "Defense AI", "large"),
+    _w("SMCI", 2, "AI Infrastructure", "mid"),
 ]
