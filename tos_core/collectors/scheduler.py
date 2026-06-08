@@ -5,6 +5,7 @@ Run via: uv run python -m tos_core.collectors.scheduler
 Jobs:
   - Chain snapshot + unusual detection: every 5 min, 9:30–16:00 ET Mon–Fri
   - Intraday bars (1m): every 1 min, 9:30–16:10 ET Mon–Fri
+  - Intraday bars (5m): every 5 min, 9:30–16:10 ET Mon–Fri
   - IV surface: every 60 min, 9:30–16:00 ET Mon–Fri
   - EOD summary + baseline refresh: 4:15 PM ET Mon–Fri
   - Follow-through fill: 4:30 PM ET Mon–Fri
@@ -46,10 +47,16 @@ def job_chain_snapshots() -> None:
     log.info("Chain snapshot: %d symbols, %d unusual events", len(symbols), total_events)
 
 
-def job_intraday_bars() -> None:
+def job_intraday_bars_1m() -> None:
     from tos_core.collectors.intraday_bars import collect_bars_for_symbols
     symbols = _get_active_symbols()
     collect_bars_for_symbols(symbols, resolution="1m")
+
+
+def job_intraday_bars_5m() -> None:
+    from tos_core.collectors.intraday_bars import collect_bars_for_symbols
+    symbols = _get_active_symbols()
+    collect_bars_for_symbols(symbols, resolution="5m")
 
 
 def job_iv_surface() -> None:
@@ -85,11 +92,20 @@ def main() -> None:
 
     # 1m bars: every 1 min, market hours
     scheduler.add_job(
-        job_intraday_bars,
+        job_intraday_bars_1m,
         CronTrigger(day_of_week="mon-fri", hour="9-16", minute="*", timezone=tz),
-        id="intraday_bars",
+        id="intraday_bars_1m",
         max_instances=1,
         misfire_grace_time=30,
+    )
+
+    # 5m bars: every 5 min, market hours (intraday support/resistance ML pipeline)
+    scheduler.add_job(
+        job_intraday_bars_5m,
+        CronTrigger(day_of_week="mon-fri", hour="9-16", minute="*/5", timezone=tz),
+        id="intraday_bars_5m",
+        max_instances=1,
+        misfire_grace_time=60,
     )
 
     # IV surface: hourly, market hours
