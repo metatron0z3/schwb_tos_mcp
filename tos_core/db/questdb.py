@@ -62,6 +62,19 @@ class QuestDBClient:
         "underlying_intraday_bars": {"symbol", "resolution", "source"},
         "iv_surface_snapshots": {"symbol"},
         "ticker_daily_summary": {"symbol"},
+        # UOA lifecycle tables
+        "uoa_trade_validation_evidence_snapshots": {
+            "trade_key", "ticker",
+            "requested_option_type", "matched_option_type",
+            "schwab_option_symbol", "match_status", "evidence_source",
+        },
+        "uoa_option_lifecycle_snapshots": {
+            "trade_key", "ticker", "schwab_option_symbol",
+            "option_type", "side", "data_source",
+        },
+        "uoa_underlying_lifecycle_bars": {
+            "trade_key", "ticker", "resolution", "source",
+        },
     }
 
     def __init__(
