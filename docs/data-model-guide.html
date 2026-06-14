@@ -1,0 +1,1795 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TOS MCP — Data Model & ML Pipeline Guide</title>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <style>
+    :root {
+      --bg: #0d1117;
+      --surface: #161b22;
+      --surface2: #1c2333;
+      --border: #30363d;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --accent: #58a6ff;
+      --green: #3fb950;
+      --yellow: #d29922;
+      --orange: #f0883e;
+      --red: #f85149;
+      --purple: #a371f7;
+      --teal: #39d353;
+      --cyan: #56d364;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+      font-size: 15px;
+      line-height: 1.7;
+    }
+
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    /* ── Layout ── */
+    .sidebar {
+      position: fixed;
+      top: 0; left: 0;
+      width: 260px;
+      height: 100vh;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      overflow-y: auto;
+      padding: 24px 0;
+      z-index: 100;
+    }
+
+    .sidebar h2 {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: .1em;
+      color: var(--muted);
+      padding: 0 20px 8px;
+    }
+
+    .sidebar ul { list-style: none; }
+    .sidebar ul li a {
+      display: block;
+      padding: 5px 20px;
+      color: var(--muted);
+      font-size: 13px;
+      border-left: 2px solid transparent;
+      transition: all .15s;
+    }
+    .sidebar ul li a:hover,
+    .sidebar ul li a.active {
+      color: var(--text);
+      border-left-color: var(--accent);
+      background: rgba(88,166,255,.06);
+      text-decoration: none;
+    }
+    .sidebar .section-head { margin-top: 18px; }
+
+    .main {
+      margin-left: 260px;
+      padding: 40px 56px 80px;
+      max-width: 1100px;
+    }
+
+    /* ── Typography ── */
+    h1 {
+      font-size: 2rem;
+      font-weight: 700;
+      margin-bottom: 8px;
+      color: var(--text);
+    }
+    h2 {
+      font-size: 1.4rem;
+      font-weight: 700;
+      margin: 56px 0 16px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+      color: var(--text);
+    }
+    h3 {
+      font-size: 1.1rem;
+      font-weight: 600;
+      margin: 32px 0 10px;
+      color: var(--accent);
+    }
+    h4 {
+      font-size: .95rem;
+      font-weight: 600;
+      margin: 20px 0 8px;
+      color: var(--orange);
+    }
+    p { margin-bottom: 14px; color: var(--text); }
+    ul, ol { margin: 0 0 14px 24px; }
+    li { margin-bottom: 5px; }
+    code {
+      font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+      font-size: .85em;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 1px 6px;
+      color: #f0883e;
+    }
+    pre {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 20px;
+      overflow-x: auto;
+      margin: 16px 0;
+    }
+    pre code {
+      background: none;
+      border: none;
+      padding: 0;
+      color: #e6edf3;
+      font-size: .84em;
+    }
+
+    /* ── Cards ── */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 24px;
+      margin: 20px 0;
+    }
+    .card-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 16px;
+      margin: 20px 0;
+    }
+    .card-sm {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 16px;
+    }
+    .card-sm h4 { margin-top: 0; }
+
+    /* ── Badges / Chips ── */
+    .badge {
+      display: inline-block;
+      font-size: .72em;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 20px;
+      text-transform: uppercase;
+      letter-spacing: .05em;
+      vertical-align: middle;
+      margin-left: 6px;
+    }
+    .badge-green  { background: rgba(63,185,80,.18);  color: var(--green); }
+    .badge-blue   { background: rgba(88,166,255,.18); color: var(--accent); }
+    .badge-yellow { background: rgba(210,153,34,.18); color: var(--yellow); }
+    .badge-orange { background: rgba(240,136,62,.18); color: var(--orange); }
+    .badge-purple { background: rgba(163,113,247,.18);color: var(--purple); }
+    .badge-red    { background: rgba(248,81,73,.18);  color: var(--red); }
+
+    /* ── Tables ── */
+    .schema-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: .84em;
+      margin: 16px 0;
+    }
+    .schema-table th {
+      background: var(--surface2);
+      color: var(--muted);
+      font-size: .75em;
+      text-transform: uppercase;
+      letter-spacing: .07em;
+      padding: 8px 12px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+    }
+    .schema-table td {
+      padding: 8px 12px;
+      border-bottom: 1px solid rgba(48,54,61,.5);
+      vertical-align: top;
+    }
+    .schema-table tr:hover td { background: rgba(88,166,255,.04); }
+    .col-name { font-family: monospace; color: var(--orange); }
+    .col-type { color: var(--purple); font-family: monospace; font-size: .9em; }
+    .col-ml   { color: var(--green); font-size: .85em; }
+
+    /* ── Callouts ── */
+    .callout {
+      border-left: 3px solid;
+      padding: 14px 18px;
+      border-radius: 0 6px 6px 0;
+      margin: 18px 0;
+      font-size: .92em;
+    }
+    .callout-info   { border-color: var(--accent);  background: rgba(88,166,255,.07); }
+    .callout-tip    { border-color: var(--green);   background: rgba(63,185,80,.07); }
+    .callout-warn   { border-color: var(--yellow);  background: rgba(210,153,34,.07); }
+    .callout-key    { border-color: var(--purple);  background: rgba(163,113,247,.07); }
+    .callout strong { color: inherit; }
+
+    /* ── Diagrams ── */
+    .diagram-wrap {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 24px;
+      margin: 20px 0;
+      overflow-x: auto;
+    }
+    .diagram-label {
+      font-size: .8em;
+      color: var(--muted);
+      margin-top: 12px;
+      text-align: center;
+    }
+
+    /* ── Pipeline step boxes ── */
+    .pipeline {
+      display: flex;
+      flex-direction: column;
+      gap: 0;
+      margin: 20px 0;
+    }
+    .pipe-step {
+      display: flex;
+      align-items: stretch;
+      gap: 0;
+    }
+    .pipe-node {
+      flex: 1;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px 18px;
+      position: relative;
+    }
+    .pipe-node h4 { margin: 0 0 4px; font-size: .9rem; }
+    .pipe-node p  { margin: 0; font-size: .82em; color: var(--muted); }
+    .pipe-arrow {
+      width: 2px;
+      background: var(--border);
+      margin: 0 auto;
+      height: 24px;
+      position: relative;
+    }
+    .pipe-arrow::after {
+      content: '▼';
+      position: absolute;
+      bottom: -8px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: .7rem;
+      color: var(--muted);
+    }
+
+    /* ── Feature groups ── */
+    .feat-group {
+      display: grid;
+      grid-template-columns: 200px 1fr;
+      gap: 0;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+      margin: 12px 0;
+    }
+    .feat-label {
+      background: var(--surface2);
+      padding: 14px 16px;
+      font-size: .82em;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+    }
+    .feat-list {
+      padding: 12px 16px;
+      font-size: .82em;
+      color: var(--muted);
+      border-left: 1px solid var(--border);
+    }
+    .feat-list span {
+      display: inline-block;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 2px 8px;
+      margin: 2px;
+      font-family: monospace;
+      color: var(--text);
+      font-size: .9em;
+    }
+
+    /* ── Hero ── */
+    .hero {
+      background: linear-gradient(135deg, rgba(88,166,255,.12) 0%, rgba(163,113,247,.08) 100%);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 32px 36px;
+      margin-bottom: 40px;
+    }
+    .hero p { color: var(--muted); margin-bottom: 0; }
+
+    /* ── Mermaid override ── */
+    .mermaid { text-align: center; }
+
+    /* ── Responsive ── */
+    @media (max-width: 900px) {
+      .sidebar { display: none; }
+      .main { margin-left: 0; padding: 24px; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ═══════════════════════════════════════════════════
+     SIDEBAR
+════════════════════════════════════════════════════ -->
+<nav class="sidebar">
+  <h2>Contents</h2>
+  <ul>
+    <li><a href="#ticker-universe">Ticker Universe</a></li>
+    <li><a href="#overview">Overview</a></li>
+    <li><a href="#architecture">System Architecture</a></li>
+    <li><a href="#data-flow">Data Flow</a></li>
+  </ul>
+  <h2 class="section-head">QuestDB Tables</h2>
+  <ul>
+    <li><a href="#chain-snapshots">Chain Snapshots</a></li>
+    <li><a href="#unusual-volume">Unusual Volume Events</a></li>
+    <li><a href="#sweep-events">Sweep Events</a></li>
+    <li><a href="#intraday-bars">Intraday Bars</a></li>
+    <li><a href="#iv-surface">IV Surface Snapshots</a></li>
+    <li><a href="#daily-summary">Ticker Daily Summary</a></li>
+  </ul>
+  <h2 class="section-head">PostgreSQL Tables</h2>
+  <ul>
+    <li><a href="#watchlist">Watchlist</a></li>
+    <li><a href="#baseline">Volume Baseline</a></li>
+    <li><a href="#signal-catalog">Signal Catalog</a></li>
+    <li><a href="#signal-clusters">Signal Clusters</a></li>
+    <li><a href="#earnings">Earnings Calendar</a></li>
+  </ul>
+  <h2 class="section-head">ML Pipeline</h2>
+  <ul>
+    <li><a href="#ml-overview">Pipeline Overview</a></li>
+    <li><a href="#features">Feature Engineering</a></li>
+    <li><a href="#target">Target Variable</a></li>
+    <li><a href="#model-types">Model Types</a></li>
+    <li><a href="#regime">Regime Model</a></li>
+    <li><a href="#signal-scoring">Signal Scoring</a></li>
+  </ul>
+  <h2 class="section-head">Concepts</h2>
+  <ul>
+    <li><a href="#unusual-volume-concept">Unusual Volume</a></li>
+    <li><a href="#greeks">The Greeks</a></li>
+    <li><a href="#iv-concepts">IV Rank &amp; Percentile</a></li>
+    <li><a href="#informed-flow">Informed vs Retail Flow</a></li>
+  </ul>
+</nav>
+
+<!-- ═══════════════════════════════════════════════════
+     MAIN CONTENT
+════════════════════════════════════════════════════ -->
+<main class="main">
+
+  <!-- HERO -->
+  <div class="hero">
+    <h1>TOS MCP — Data Model &amp; ML Pipeline</h1>
+    <p>A guide to every table, its purpose, its data source, and how it feeds into a machine-learning pipeline for options trade optimization. Written for someone learning the domain from the data up.</p>
+  </div>
+
+  <!-- ═══ TICKER UNIVERSE ═══ -->
+  <section id="ticker-universe">
+    <h2>Ticker Universe <span class="badge badge-blue">13 symbols · expanding</span></h2>
+
+    <p>The initial watchlist was chosen for maximum options flow signal density — these are the tickers where unusual volume is most likely to represent informed institutional activity rather than retail noise. The list is intentionally kept small to stay within Schwab API rate limits while delivering the most signal per symbol. New symbols can be added to the <code>watchlist</code> table at any time.</p>
+
+    <!-- INDEX PRODUCTS -->
+    <h3 style="margin-top:28px;color:var(--accent)">Index Products <span class="badge badge-blue">Tier 1 &amp; 2</span></h3>
+    <p style="color:var(--muted);font-size:.9em;margin-bottom:16px">The broadest market instruments. Options on these underlyings reflect macro-level positioning by institutions, hedge funds, and systematic traders — not single-stock bets. They are the regime indicators that contextualize everything else.</p>
+
+    <div class="card-grid" style="grid-template-columns: repeat(auto-fit, minmax(280px, 1fr))">
+
+      <div class="card-sm">
+        <h4><code style="font-size:1.1em;color:var(--text)">SPY</code> <span class="badge badge-green">Tier 1</span></h4>
+        <p style="font-size:.84em;color:var(--muted);margin-bottom:8px">SPDR S&amp;P 500 ETF Trust</p>
+        <p style="font-size:.84em">The most liquid instrument in the world by options volume. Tracks the 500 largest US companies. Unusual volume here reflects macro-level institutional positioning — hedges, risk reduction, and directional macro bets. The SPY put/call ratio is the market's primary fear gauge.</p>
+        <p style="font-size:.8em;color:var(--muted);margin-top:8px">Premium floors: $500k (5× normal). Regime anchor for all other signals.</p>
+      </div>
+
+      <div class="card-sm">
+        <h4><code style="font-size:1.1em;color:var(--text)">QQQ</code> <span class="badge badge-green">Tier 1</span></h4>
+        <p style="font-size:.84em;color:var(--muted);margin-bottom:8px">Invesco Nasdaq-100 ETF</p>
+        <p style="font-size:.84em">Top 100 non-financial Nasdaq companies (~55% tech weight). The primary "risk-on" barometer for technology. Highly correlated with NVDA, MSFT, META, AAPL. When QQQ options show unusual bearish flow but SPY is quiet, tech-specific fear is the driver.</p>
+        <p style="font-size:.8em;color:var(--muted);margin-top:8px">Strong divergences from SPY signal are sector-rotation indicators.</p>
+      </div>
+
+      <div class="card-sm">
+        <h4><code style="font-size:1.1em;color:var(--text)">SPX</code> <span class="badge badge-yellow">Tier 2</span></h4>
+        <p style="font-size:.84em;color:var(--muted);margin-bottom:8px">S&amp;P 500 Index (cash-settled options)</p>
+        <p style="font-size:.84em">Same underlying as SPY but options are cash-settled and European-style (exercise only at expiry). Preferred by large institutions for hedges because of favorable 60/40 long-term/short-term capital gains tax treatment. SPX prints tend to be larger and more institutional than SPY.</p>
+        <p style="font-size:.8em;color:var(--muted);margin-top:8px">Premium floors: $500k. A SPX put sweep is a more serious hedge signal than the equivalent SPY print.</p>
+      </div>
+
+      <div class="card-sm">
+        <h4><code style="font-size:1.1em;color:var(--text)">SPXW</code> <span class="badge badge-yellow">Tier 2</span></h4>
+        <p style="font-size:.84em;color:var(--muted);margin-bottom:8px">S&amp;P 500 Weekly Index Options (0DTE)</p>
+        <p style="font-size:.84em">Same underlying as SPX, but with weekly and daily expirations — the dominant venue for 0DTE (zero days to expiry) options trading. On any given day, 0DTE SPXW volume can exceed all monthly options combined. Signals here are extremely short-term, high-gamma, and driven by intraday flow rather than multi-day positioning.</p>
+        <p style="font-size:.8em;color:var(--muted);margin-top:8px">The fastest-growing options market. 0DTE flow warrants its own detection logic.</p>
+      </div>
+
+    </div>
+
+    <!-- MAG7 -->
+    <h3 style="margin-top:36px;color:var(--accent)">Magnificent 7 (MAG7) <span class="badge badge-red">Tier 1</span> <span class="badge badge-yellow">Tier 2</span></h3>
+    <p style="color:var(--muted);font-size:.9em;margin-bottom:16px">The seven mega-cap tech stocks that collectively account for ~30% of the S&amp;P 500's weight and a disproportionate share of index returns. Their options markets are among the most liquid in the world, making unusual volume far more reliable than in smaller-cap names. All current MAG7 members are in the watchlist except GOOGL (Alphabet) — a natural addition candidate.</p>
+
+    <div class="card-grid" style="grid-template-columns: repeat(auto-fit, minmax(280px, 1fr))">
+
+      <div class="card-sm">
+        <h4><code style="font-size:1.1em;color:var(--text)">AAPL</code> <span class="badge badge-green">Tier 1</span></h4>
+        <p style="font-size:.84em;color:var(--muted);margin-bottom:8px">Apple Inc. · Consumer Electronics / Services</p>
+        <p style="font-size:.84em">Largest company by market cap (~$3T). The options market is exceptionally liquid — large institutional prints can be absorbed without moving the options price. Steady, predictable earnings. Unusual volume here often reflects macro hedging (large caps used as portfolio proxies) or genuine event positioning around product cycles and earnings.</p>
+        <p style="font-size:.8em;color:var(--muted);margin-top:8px">Premium floor: $100k. Lower volatility than NVDA/TSLA — signals are often more precise.</p>
+      </div>
+
+      <div class="card-sm">
+        <h4><code style="font-size:1.1em;color:var(--text)">MSFT</code> <span class="badge badge-yellow">Tier 2</span></h4>
+        <p style="font-size:.84em;color:var(--muted);margin-bottom:8px">Microsoft Corp. · Cloud / AI / Enterprise</p>
+        <p style="font-size:.84em">Azure cloud, GitHub, and Copilot AI stack make MSFT the AI infrastructure bet with the most predictable cash flows. Less "meme" than TSLA or NVDA — options flow here is more institutional and less retail-driven. Earnings beats are consistent, making pre-earnings unusual volume more reliable as a signal.</p>
+        <p style="font-size:.8em;color:var(--muted);margin-top:8px">Premium floor: $150k. Strong cross-correlation with QQQ unusual volume.</p>
+      </div>
+
+      <div class="card-sm">
+        <h4><code style="font-size:1.1em;color:var(--text)">NVDA</code> <span class="badge badge-green">Tier 1</span></h4>
+        <p style="font-size:.84em;color:var(--muted);margin-bottom:8px">NVIDIA Corp. · Semiconductors / AI Infrastructure</p>
+        <p style="font-size:.84em">The defining stock of the 2023–2025 AI supercycle. Designs the GPUs that power almost all large-scale AI training. Fastest-growing options market since 2023 — IV routinely 60–90%. Enormous institutional interest: datacenter capex cycles, earnings beats, and AI adoption milestones all create predictable unusual volume windows.</p>
+        <p style="font-size:.8em;color:var(--muted);margin-top:8px">Priority 1. One of the highest unusual-volume tickers in existence alongside SPY.</p>
+      </div>
+
+      <div class="card-sm">
+        <h4><code style="font-size:1.1em;color:var(--text)">AMZN</code> <span class="badge badge-yellow">Tier 2</span></h4>
+        <p style="font-size:.84em;color:var(--muted);margin-bottom:8px">Amazon.com Inc. · E-Commerce / Cloud / Ads</p>
+        <p style="font-size:.84em">AWS (Amazon Web Services) is the largest cloud provider and a primary AI infrastructure platform. Unusual volume in AMZN often reflects AWS-cycle views rather than consumer retail sentiment. The dual revenue model (low-margin retail + high-margin cloud) makes earnings unusual volume particularly informative.</p>
+        <p style="font-size:.8em;color:var(--muted);margin-top:8px">Premium floor: $150k. Collection started June 2024.</p>
+      </div>
+
+      <div class="card-sm">
+        <h4><code style="font-size:1.1em;color:var(--text)">META</code> <span class="badge badge-yellow">Tier 2</span></h4>
+        <p style="font-size:.84em;color:var(--muted);margin-bottom:8px">Meta Platforms Inc. · Social Media / AI / AR</p>
+        <p style="font-size:.84em">Facebook, Instagram, WhatsApp, and Threads — the dominant social media advertising network. Transformed from a "value trap" after the 2022 metaverse writedown into an AI infrastructure and advertising juggernaut. Highly predictable earnings beats have made pre-earnings options positioning a reliable signal category.</p>
+        <p style="font-size:.8em;color:var(--muted);margin-top:8px">Strong put-skew compression before earnings = market expecting upside.</p>
+      </div>
+
+      <div class="card-sm">
+        <h4><code style="font-size:1.1em;color:var(--text)">TSLA</code> <span class="badge badge-green">Tier 1</span></h4>
+        <p style="font-size:.84em;color:var(--muted);margin-bottom:8px">Tesla Inc. · Electric Vehicles / Energy / AI</p>
+        <p style="font-size:.84em">The most retail-driven options market of any individual stock. Elon Musk social media activity, autonomous vehicle milestones, and earnings create extreme options spikes that are often noise rather than signal. Unusually, retail and institutional flow are frequently mixed in TSLA — the model must rely heavily on regime context and premium size to filter.</p>
+        <p style="font-size:.8em;color:var(--muted);margin-top:8px">Highest noise-to-signal ratio in the watchlist. Regime label is critical for TSLA signal scoring.</p>
+      </div>
+
+    </div>
+
+    <!-- SEMIS / AI INFRA -->
+    <h3 style="margin-top:36px;color:var(--accent)">Semiconductors / AI Infrastructure <span class="badge badge-yellow">Tier 2</span></h3>
+    <p style="color:var(--muted);font-size:.9em;margin-bottom:16px">The supply chain beneath the AI supercycle. These names amplify NVDA-adjacent moves and carry their own product-cycle event calendars.</p>
+
+    <div class="card-grid" style="grid-template-columns: repeat(auto-fit, minmax(280px, 1fr))">
+
+      <div class="card-sm">
+        <h4><code style="font-size:1.1em;color:var(--text)">AMD</code> <span class="badge badge-yellow">Tier 2</span></h4>
+        <p style="font-size:.84em;color:var(--muted);margin-bottom:8px">Advanced Micro Devices · GPUs / Server CPUs</p>
+        <p style="font-size:.84em">NVDA's primary competitor in AI/ML GPU accelerators (MI300X series) and the dominant alternative in server CPUs (EPYC). AMD unusual volume often leads or follows NVDA signals — the two are highly correlated. A divergence (AMD bullish unusual volume while NVDA is quiet) can signal AMD-specific catalyst positioning. Also benefits from Intel's server market share losses.</p>
+        <p style="font-size:.8em;color:var(--muted);margin-top:8px">Good "second derivative" signal: AMD sweeps after NVDA earnings often indicate sector rotation.</p>
+      </div>
+
+      <div class="card-sm">
+        <h4><code style="font-size:1.1em;color:var(--text)">SMCI</code> <span class="badge badge-yellow">Tier 2</span></h4>
+        <p style="font-size:.84em;color:var(--muted);margin-bottom:8px">Super Micro Computer · AI Server Hardware / HPC Infrastructure</p>
+        <p style="font-size:.84em">Designs and manufactures high-density servers purpose-built for AI/ML workloads — primarily GPU-dense systems using NVIDIA hardware. The closest pure-play on the physical infrastructure layer of the AI buildout. SMCI is one of the most volatile names in the AI complex, with options flow that amplifies NVDA moves and adds its own idiosyncratic risk from accounting restatements and supply chain events.</p>
+        <p style="font-size:.84em;margin-top:8px">Unusual volume patterns: heavy call activity around NVDA earnings (supply chain read-through), and sharp put sweeps around any balance-sheet or audit news. The NVDA→SMCI signal correlation is one of the cleaner cross-ticker relationships in the watchlist.</p>
+        <p style="font-size:.8em;color:var(--muted);margin-top:8px">High beta to NVDA. IV routinely 80–120%+. Signals here require larger premium floors to filter retail noise.</p>
+      </div>
+
+    </div>
+
+    <!-- DEFENSE AI -->
+    <h3 style="margin-top:36px;color:var(--accent)">Defense AI <span class="badge badge-yellow">Tier 2</span></h3>
+    <p style="color:var(--muted);font-size:.9em;margin-bottom:16px">A new and fast-growing sector at the intersection of AI software and defense contracting. These companies earn revenue from long-duration government contracts — making their options flow more event-driven (contract awards, earnings beats, budget news) than sentiment-driven. This is a high-conviction area with limited retail noise relative to MAG7 names.</p>
+
+    <div class="card-grid" style="grid-template-columns: repeat(auto-fit, minmax(280px, 1fr))">
+
+      <div class="card-sm">
+        <h4><code style="font-size:1.1em;color:var(--text)">PLTR</code> <span class="badge badge-yellow">Tier 2 · Active</span></h4>
+        <p style="font-size:.84em;color:var(--muted);margin-bottom:8px">Palantir Technologies · Data Analytics / AI for Government &amp; Enterprise</p>
+        <p style="font-size:.84em">Builds AI-powered data analytics platforms for the US military, intelligence agencies, and large enterprises (Gotham, Foundry, AIP). One of the earliest and most entrenched defense AI contractors — relationships with DoD and NATO that span 20+ years. Revenue is highly recurring (long government contracts), creating predictable earnings cadence with occasional large contract-award spikes.</p>
+        <p style="font-size:.84em" style="margin-top:8px">Unusual options volume in PLTR clusters around: (1) <strong>earnings</strong> — beat/miss history is strong but market already prices optimism, so the skew before earnings is informative; (2) <strong>DoD contract announcements</strong> — PLTR is a named winner on major government AI/data programs; (3) <strong>macro defense spending</strong> — NATO budget discussions, geopolitical events. Options flow here tends to be more institutional and less retail than MAG7 names.</p>
+        <p style="font-size:.8em;color:var(--muted);margin-top:8px">Cross-signal: PLTR and Anduril (when public) will form a defense AI cluster — unusual volume in both on the same day is a strong signal of sector-level catalyst positioning.</p>
+      </div>
+
+      <div class="card-sm" style="border-color: rgba(163,113,247,0.3)">
+        <h4><code style="font-size:1.1em;color:var(--text)">Anduril</code> <span class="badge badge-purple">Future Addition · Pre-IPO</span></h4>
+        <p style="font-size:.84em;color:var(--muted);margin-bottom:8px">Anduril Industries · Autonomous Defense Systems / AI Hardware</p>
+        <p style="font-size:.84em">Builds autonomous defense platforms — surveillance towers (Lattice), unmanned aerial vehicles, and AI-driven command/control systems. Founded by Palmer Luckey (Oculus). Backed by a16z, 8VC, and others. Revenue from DoD and US allies. Unlike PLTR (software), Anduril manufactures physical defense systems, giving it both hardware and software contract exposure.</p>
+        <p style="font-size:.84em;margin-top:8px">Currently <strong>private</strong>. Add to watchlist immediately upon IPO — defense AI sector momentum and PLTR cross-correlation will make Anduril options flow highly informative from day one of public trading.</p>
+        <p style="font-size:.8em;color:var(--muted);margin-top:8px">To add: <code>INSERT INTO watchlist (symbol, priority, sector) VALUES ('ANDR', 2, 'Defense AI');</code> and update the detection premium floor once liquidity is established.</p>
+      </div>
+
+    </div>
+
+    <!-- MACRO / CROSS-ASSET -->
+    <h3 style="margin-top:36px;color:var(--accent)">Macro / Cross-Asset Instruments <span class="badge badge-purple">Tier 3 · Regime Indicators</span></h3>
+    <p style="color:var(--muted);font-size:.9em;margin-bottom:16px">These instruments don't generate trade signals themselves — they are <strong>regime calibrators</strong>. Unusual flow in GLD and TLT reveals macro positioning by the largest funds, providing context that makes all other signals more interpretable. They are the "early warning system" in the watchlist.</p>
+
+    <div class="card-grid" style="grid-template-columns: repeat(auto-fit, minmax(280px, 1fr))">
+
+      <div class="card-sm">
+        <h4><code style="font-size:1.1em;color:var(--text)">GLD</code> <span class="badge badge-purple">Tier 3</span></h4>
+        <p style="font-size:.84em;color:var(--muted);margin-bottom:8px">SPDR Gold Trust ETF · Safe-Haven Flow</p>
+        <p style="font-size:.84em">Tracks the spot price of gold. The premier safe-haven asset — when institutions expect geopolitical stress, currency debasement, or equity market stress, they rotate into gold. Unusual <em>call</em> buying in GLD signals defensive macro positioning. If GLD call sweeps appear while SPY is still near highs, it may be early warning of upcoming equity volatility. Unusual <em>put</em> buying signals risk-on rotation away from safety.</p>
+        <p style="font-size:.8em;color:var(--muted);margin-top:8px">GLD flow direction feeds the regime model's risk-off/risk-on classifier.</p>
+      </div>
+
+      <div class="card-sm">
+        <h4><code style="font-size:1.1em;color:var(--text)">TLT</code> <span class="badge badge-purple">Tier 3</span></h4>
+        <p style="font-size:.84em;color:var(--muted);margin-bottom:8px">iShares 20+ Year Treasury Bond ETF · Rate Expectations</p>
+        <p style="font-size:.84em">Tracks long-duration US Treasury bonds. The clearest cross-asset regime signal in equity options markets. <strong>Call buying</strong> = traders expect interest rates to fall (Federal Reserve cuts, recession fears, flight to safety). <strong>Put buying</strong> = rates expected to rise (inflation, strong economy, Fed staying hawkish). TLT and GLD together paint a near-complete picture of macro positioning without needing direct bond or commodity futures data.</p>
+        <p style="font-size:.8em;color:var(--muted);margin-top:8px">TLT + GLD + SPY flow together = the regime model's most important inputs.</p>
+      </div>
+
+    </div>
+
+    <div class="callout callout-tip" style="margin-top:24px">
+      <strong>Adding new symbols:</strong> The watchlist is designed to grow (currently 15 active symbols). Priority future additions: <strong>Anduril</strong> (upon IPO — defense AI cluster with PLTR), <code>GOOGL</code> (the missing MAG7 member), <code>MRVL</code> (AI networking semis), <code>XBI</code> (biotech ETF for FDA-catalyst sweeps), <code>IWM</code> (small-cap ETF for risk-on breadth). Each addition increases API load by ~2–3 requests per 5-minute cycle. At the current 120 req/min limit, there is headroom for approximately 6–8 additional symbols before rate limiting becomes a concern.
+    </div>
+  </section>
+
+  <!-- ═══ OVERVIEW ═══ -->
+  <section id="overview">
+    <h2>What This System Does</h2>
+
+    <p>The TOS MCP server is a <strong>data collection and signal detection engine</strong> for options markets. Every five minutes during trading hours it downloads full option chains for 13 symbols, detects statistically unusual trading activity, and persists everything into two purpose-built databases. That raw data is then consumed by a separate ML service (MarketAI) to predict whether an unusual options trade actually precedes a meaningful price move.</p>
+
+    <p>The fundamental thesis is this: <strong>options markets sometimes "leak" information before it reaches the stock price</strong>. A large institution hedging a position, a trader acting on material information, or even just heavy retail speculation all leave fingerprints in the options order flow — unusual volume, aggressive sweep orders, or specific IV surface changes. By systematically capturing these events and measuring what actually happened to the stock in the days that followed, we can train a model to distinguish high-conviction signals from noise.</p>
+
+    <div class="card-grid">
+      <div class="card-sm">
+        <h4>QuestDB</h4>
+        <p style="color:var(--muted);font-size:.85em">Time-series database. Stores every options chain snapshot, detected events, price bars, and IV surface data. Optimized for high-frequency writes and time-range queries. Think of it as the raw tape.</p>
+      </div>
+      <div class="card-sm">
+        <h4>PostgreSQL</h4>
+        <p style="color:var(--muted);font-size:.85em">Relational database. Stores reference data — the watchlist, volume baselines, and most importantly the <strong>signal catalog</strong>, which is the curated training dataset for the ML models.</p>
+      </div>
+      <div class="card-sm">
+        <h4>Schwab API</h4>
+        <p style="color:var(--muted);font-size:.85em">The sole data source. Provides live option chains (with Greeks), real-time quotes, and price history via REST. 120 requests/minute limit means collection must be batched and scheduled carefully.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══ ARCHITECTURE ═══ -->
+  <section id="architecture">
+    <h2>System Architecture</h2>
+
+    <div class="diagram-wrap">
+      <div class="mermaid">
+flowchart TB
+    subgraph Source["Data Source"]
+        SCHWAB["Schwab Trader API\n(REST, 120 req/min)"]
+    end
+
+    subgraph Collectors["Collectors  ·  tos_core/collectors/"]
+        CS["Chain Snapshot\nevery 5 min"]
+        IB["Intraday Bars\nevery 1 min"]
+        IV["IV Surface\nhourly"]
+        EOD["EOD Summary\n4:15 PM ET"]
+        BF["Backfill\none-time setup"]
+    end
+
+    subgraph Detection["Detection  ·  tos_core/detection/"]
+        UV["Unusual Volume\nDetector"]
+        SW["Sweep\nDetector"]
+        IVC["IV Surface\nComputer"]
+    end
+
+    subgraph QDB["QuestDB  ·  port 9100\n(time-series)"]
+        T1["options_chain_snapshots"]
+        T2["options_unusual_volume_events"]
+        T3["options_sweep_events"]
+        T4["underlying_intraday_bars"]
+        T5["iv_surface_snapshots"]
+        T6["ticker_daily_summary"]
+    end
+
+    subgraph PG["PostgreSQL  ·  port 5433\n(reference)"]
+        P1["watchlist"]
+        P2["options_volume_baseline"]
+        P3["signal_catalog"]
+        P4["signal_clusters"]
+        P5["earnings_calendar"]
+    end
+
+    subgraph MarketAI["MarketAI ML Service"]
+        FE["Feature Engineering"]
+        MOD["Model Training\n& Inference"]
+        SC["Signal Scoring\nback to signal_catalog"]
+    end
+
+    SCHWAB --> CS & IB & IV & EOD & BF
+    CS --> T1
+    CS --> UV & SW
+    UV --> T2 & P3
+    SW --> T3
+    IB --> T4
+    IV --> IVC --> T5
+    EOD --> T6 & P2
+    P2 -.->|"baseline lookup"| UV
+    P1 -.->|"symbol list"| CS & IB & IV
+
+    T2 & T4 & T5 & T6 & P3 & P4 --> FE
+    FE --> MOD
+    MOD --> SC
+    SC -.->|"ml_signal_score"| P3
+
+    style Source fill:#1c2333,stroke:#30363d
+    style Collectors fill:#1c2333,stroke:#30363d
+    style Detection fill:#1c2333,stroke:#30363d
+    style QDB fill:#0d2137,stroke:#1f6feb
+    style PG fill:#0d2137,stroke:#1f6feb
+    style MarketAI fill:#1a1230,stroke:#6e40c9
+      </div>
+      <p class="diagram-label">Fig 1 — Full system architecture from Schwab API to ML scoring</p>
+    </div>
+
+    <p>The flow has three clear layers:</p>
+    <ol>
+      <li><strong>Ingest</strong> — Collectors pull from Schwab on fixed schedules. Each chain pull is also immediately fed through the detection layer before being persisted.</li>
+      <li><strong>Storage</strong> — Raw time-series goes to QuestDB; curated events and labels go to PostgreSQL. MarketAI reads from both.</li>
+      <li><strong>ML</strong> — MarketAI joins tables, engineers features, trains models, and writes prediction scores back into <code>signal_catalog</code>.</li>
+    </ol>
+  </section>
+
+  <!-- ═══ DATA FLOW ═══ -->
+  <section id="data-flow">
+    <h2>Data Flow: From API Call to Training Row</h2>
+
+    <p>Understanding the life of a single unusual volume signal end-to-end helps connect all the tables:</p>
+
+    <div class="diagram-wrap">
+      <div class="mermaid">
+sequenceDiagram
+    participant API as Schwab API
+    participant COL as Chain Collector
+    participant DET as Detection Layer
+    participant QDB as QuestDB
+    participant PG as PostgreSQL
+    participant ML as MarketAI
+
+    Note over COL: Every 5 min, 9:30–4pm ET
+
+    COL->>API: GET /marketdata/v1/chains?symbol=TSLA&range=ALL
+    API-->>COL: Full chain JSON (all strikes, all expiries, Greeks)
+
+    COL->>QDB: write_rows("options_chain_snapshots", ~2000 rows)
+
+    COL->>PG: SELECT avg_volume_20d FROM options_volume_baseline WHERE symbol=TSLA
+    PG-->>COL: Baseline volumes per contract
+
+    COL->>DET: detect_unusual_events(chain, baseline)
+    DET-->>COL: [events where volume > 3x baseline]
+
+    COL->>QDB: write_rows("options_unusual_volume_events", events)
+    COL->>PG: INSERT INTO signal_catalog (event + context features)
+
+    Note over PG: Signal sits with no forward returns yet
+
+    Note over COL: 4:30 PM ET next day
+    COL->>QDB: SELECT close FROM underlying_intraday_bars WHERE symbol=TSLA
+    COL->>PG: UPDATE signal_catalog SET underlying_return_1d_fwd = ...
+
+    Note over PG: Signal now has a label (did the stock move?)
+
+    ML->>PG: SELECT * FROM signal_catalog WHERE underlying_return_1d_fwd IS NOT NULL
+    ML->>QDB: SELECT features FROM iv_surface_snapshots, ticker_daily_summary
+    ML-->>PG: UPDATE signal_catalog SET ml_signal_score = 0.83
+      </div>
+      <p class="diagram-label">Fig 2 — Life of a signal from API call to ML score</p>
+    </div>
+
+    <div class="callout callout-key">
+      <strong>Key insight:</strong> The signal isn't useful the moment it's detected. It only becomes a <em>training example</em> after the nightly job fills in <code>underlying_return_1d_fwd</code>, <code>underlying_return_5d_fwd</code>, etc. The ML model learns: "given these features at detection time, what happened to the stock 1–10 days later?"
+    </div>
+  </section>
+
+
+  <!-- ══════════════════════════════════════════════
+       QUESTDB TABLES
+  ═══════════════════════════════════════════════ -->
+  <h2 id="questdb-header" style="margin-top:60px">QuestDB Tables <span class="badge badge-blue">time-series</span></h2>
+
+  <p>QuestDB is a time-series database optimized for high-throughput appends and fast time-range queries. Each table has a <strong>designated timestamp column</strong> which QuestDB uses to partition data by day or month and accelerate time-window queries. Data is never updated in place — only appended. This maps naturally to market microstructure: every snapshot is a new fact about the world at a point in time.</p>
+
+  <!-- TABLE 1: chain snapshots -->
+  <section id="chain-snapshots">
+    <h3>1. <code>options_chain_snapshots</code> <span class="badge badge-orange">foundation</span></h3>
+
+    <p>This is the <strong>raw tape</strong> — every option contract for every watchlist symbol, captured every 5 minutes. A full TSLA chain at one snapshot is roughly 2,000 rows (all strikes × all expiries × calls + puts). Over a trading day that's ~150,000 rows for TSLA alone.</p>
+
+    <p>It is the source of truth for everything else. All detection (unusual volume, sweeps), all IV surface computation, and all EOD aggregation derives from this table.</p>
+
+    <div class="callout callout-info">
+      <strong>Data source:</strong> Schwab <code>GET /marketdata/v1/chains</code> with <code>range=ALL</code>, <code>optionType=ALL</code>, <code>includeQuotes=TRUE</code>. The API returns a nested structure (<code>callExpDateMap</code> / <code>putExpDateMap</code>) which the collector flattens into one row per contract per snapshot.
+    </div>
+
+    <table class="schema-table">
+      <thead>
+        <tr>
+          <th>Column</th><th>Type</th><th>What it is</th><th>ML relevance</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="col-name">snapshot_ts</td>
+          <td class="col-type">TIMESTAMP</td>
+          <td>When this snapshot was taken (UTC). The partition key.</td>
+          <td>Time index for all joins.</td>
+        </tr>
+        <tr>
+          <td class="col-name">underlying_symbol</td>
+          <td class="col-type">SYMBOL</td>
+          <td>Ticker (TSLA, SPY, etc.). SYMBOL = indexed enum — fast group-by.</td>
+          <td>Group/filter key.</td>
+        </tr>
+        <tr>
+          <td class="col-name">expiry / days_to_expiry</td>
+          <td class="col-type">DATE / INT</td>
+          <td>Contract expiration date and how many calendar days remain (DTE).</td>
+          <td class="col-ml">Feature: DTE affects time-value decay rate and signal interpretation. 0DTE trades are speculative; 30–60 DTE are more strategic.</td>
+        </tr>
+        <tr>
+          <td class="col-name">strike</td>
+          <td class="col-type">DOUBLE</td>
+          <td>The contract's strike price in dollars.</td>
+          <td class="col-ml">Used to compute moneyness (how far from current price) — a key feature.</td>
+        </tr>
+        <tr>
+          <td class="col-name">option_type</td>
+          <td class="col-type">SYMBOL</td>
+          <td>"C" (call) or "P" (put). Calls profit from price rises; puts from declines.</td>
+          <td class="col-ml">Directional signal: call-heavy unusual volume = bullish; put-heavy = bearish.</td>
+        </tr>
+        <tr>
+          <td class="col-name">bid / ask / mark</td>
+          <td class="col-type">DOUBLE</td>
+          <td>Best bid, best ask, and midpoint. The spread (ask−bid) reflects liquidity — liquid contracts have tight spreads.</td>
+          <td class="col-ml">Premium computation; spread as quality filter (wide spread = less reliable fill).</td>
+        </tr>
+        <tr>
+          <td class="col-name">volume</td>
+          <td class="col-type">LONG</td>
+          <td>Total contracts traded today (cumulative, resets at midnight).</td>
+          <td class="col-ml">Primary signal source. Compared against 20-day average to detect unusual activity.</td>
+        </tr>
+        <tr>
+          <td class="col-name">open_interest</td>
+          <td class="col-type">LONG</td>
+          <td>Total open contracts (outstanding positions). Unlike volume, this is a stock — it only changes when positions are opened or closed.</td>
+          <td class="col-ml">vol/OI ratio &gt; 1 means today's volume exceeds all open positions — extremely rare and highly significant.</td>
+        </tr>
+        <tr>
+          <td class="col-name">delta</td>
+          <td class="col-type">DOUBLE</td>
+          <td>Rate of change of option price per $1 move in the stock. Calls: 0 to +1. Puts: −1 to 0. ATM options ≈ ±0.50.</td>
+          <td class="col-ml">Direction and exposure. High-delta calls are deep-in-the-money (expensive, conviction). Low-delta OTM calls are lottery tickets (cheap, speculative).</td>
+        </tr>
+        <tr>
+          <td class="col-name">gamma</td>
+          <td class="col-type">DOUBLE</td>
+          <td>Rate of change of delta per $1 stock move. Highest near ATM and near expiry. Market makers short options accumulate gamma exposure they must hedge.</td>
+          <td class="col-ml">High gamma at key strikes creates "gamma walls" — levels where market maker hedging amplifies price moves.</td>
+        </tr>
+        <tr>
+          <td class="col-name">theta</td>
+          <td class="col-type">DOUBLE</td>
+          <td>Daily time decay in dollars. Negative for buyers (options lose value daily). Maximized near ATM and highest for short-dated contracts.</td>
+          <td class="col-ml">Strategy classifier: buying near-expiry requires the stock to move fast. Affects expected return math.</td>
+        </tr>
+        <tr>
+          <td class="col-name">vega</td>
+          <td class="col-type">DOUBLE</td>
+          <td>Sensitivity to 1% change in implied volatility. Long options benefit from rising IV.</td>
+          <td class="col-ml">If someone buys high-vega options while IV is low, they expect IV to expand (an event is coming).</td>
+        </tr>
+        <tr>
+          <td class="col-name">implied_vol</td>
+          <td class="col-type">DOUBLE</td>
+          <td>The IV derived from the option's market price via Black-Scholes inversion. Expressed as annualized decimal (0.35 = 35% IV).</td>
+          <td class="col-ml">The "price of fear." Used to build the IV surface and compute IV rank/percentile features.</td>
+        </tr>
+        <tr>
+          <td class="col-name">in_the_money</td>
+          <td class="col-type">BOOLEAN</td>
+          <td>True if the option has intrinsic value (calls: stock price &gt; strike; puts: stock price &lt; strike).</td>
+          <td class="col-ml">ITM options are more expensive and typically used for hedging or high-conviction directional bets.</td>
+        </tr>
+        <tr>
+          <td class="col-name">intrinsic_value / extrinsic_value</td>
+          <td class="col-type">DOUBLE</td>
+          <td>Intrinsic = real value if exercised now. Extrinsic = time value + volatility premium. mark = intrinsic + extrinsic.</td>
+          <td class="col-ml">High extrinsic / total ratio = option is "expensive" on volatility premium. Useful for premium-selling signals.</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="callout callout-tip">
+      <strong>Why capture the full chain, not just unusual contracts?</strong> The full chain is needed to: (a) compute baselines by aggregating historical volume per contract, (b) detect what is <em>not</em> being traded (absence of hedging activity is itself a signal), and (c) build the IV surface by sampling contracts at different strikes and expiries.
+    </div>
+  </section>
+
+  <!-- TABLE 2: unusual volume -->
+  <section id="unusual-volume">
+    <h3>2. <code>options_unusual_volume_events</code> <span class="badge badge-red">primary signal</span></h3>
+
+    <p>This is the most important table for ML training. It is written every time the detection layer finds a contract whose trading volume is statistically anomalous compared to its recent history. These events are the <em>hypotheses</em>: "someone traded this contract aggressively today — was it informed?"</p>
+
+    <div class="callout callout-warn">
+      <strong>Detection thresholds:</strong> volume ≥ 3× 20-day average AND ≥ 500 contracts AND ≥ $50k total premium (higher for SPY/SPX: $500k; AAPL/AMZN/MSFT: $100–150k). These filter out noise and ensure the signal represents real capital commitment.
+    </div>
+
+    <table class="schema-table">
+      <thead>
+        <tr><th>Column</th><th>Type</th><th>What it is</th><th>ML relevance</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="col-name">volume_ratio_20d</td>
+          <td class="col-type">DOUBLE</td>
+          <td>Today's volume ÷ 20-day average volume. A ratio of 5.0 means 5× normal activity.</td>
+          <td class="col-ml">Primary signal strength feature. Higher ratio = more anomalous. But extremely high ratios (50×+) on tiny contracts may be noise.</td>
+        </tr>
+        <tr>
+          <td class="col-name">vol_oi_ratio</td>
+          <td class="col-type">DOUBLE</td>
+          <td>Today's volume ÷ open interest. Ratio &gt; 1.0 means more contracts traded today than total existing positions.</td>
+          <td class="col-ml">Extremely high values are among the strongest available signals — someone is opening massive new exposure.</td>
+        </tr>
+        <tr>
+          <td class="col-name">moneyness / otm_pct</td>
+          <td class="col-type">SYMBOL / DOUBLE</td>
+          <td>"OTM", "ATM", or "ITM". otm_pct = how far out-of-the-money as a percentage of stock price (positive = OTM).</td>
+          <td class="col-ml">Deep OTM call buying (e.g., 20% above current price) before a move is a hallmark of informed trading. ATM/near-ATM unusual volume can be hedging.</td>
+        </tr>
+        <tr>
+          <td class="col-name">premium_total</td>
+          <td class="col-type">DOUBLE</td>
+          <td>mark × volume × 100. Total dollars deployed. A $500k options print is qualitatively different from a $5k one.</td>
+          <td class="col-ml">Capital commitment feature. Normalizes signal strength by dollar size, not just contract count.</td>
+        </tr>
+        <tr>
+          <td class="col-name">notional_value</td>
+          <td class="col-type">DOUBLE</td>
+          <td>stock_price × |delta| × volume × 100. The equivalent stock exposure this options position represents.</td>
+          <td class="col-ml">Converts options to "stock equivalent" — a $2M notional SPY position means someone is expressing a view on $2M of market exposure.</td>
+        </tr>
+        <tr>
+          <td class="col-name">ba_spread_pct</td>
+          <td class="col-type">DOUBLE</td>
+          <td>(ask − bid) / mark × 100. Bid-ask spread as a percentage of the option's value.</td>
+          <td class="col-ml">Quality filter. A wide spread (e.g., 20%+) means the market is illiquid and the "volume" may not represent real price discovery.</td>
+        </tr>
+        <tr>
+          <td class="col-name">underlying_return_1d</td>
+          <td class="col-type">DOUBLE</td>
+          <td>How much the stock has moved today (from open to detection time).</td>
+          <td class="col-ml">Context: unusual volume after a big move may be late momentum-chasing (weaker signal) vs. before any move (stronger signal).</td>
+        </tr>
+        <tr>
+          <td class="col-name">detection_method</td>
+          <td class="col-type">SYMBOL</td>
+          <td>"chain_diff" (our detector), "tos_scanner" (ThinkorSwim scanner output), "threshold" (simple rule).</td>
+          <td class="col-ml">Different detection methods have different false positive rates — a model feature to calibrate reliability by source.</td>
+        </tr>
+        <tr>
+          <td class="col-name">session</td>
+          <td class="col-type">SYMBOL</td>
+          <td>"REGULAR", "PREMARKET", or "AFTERHOURS".</td>
+          <td class="col-ml">Pre-market unusual volume is often more informative (institutions positioning before the open); after-hours less reliable.</td>
+        </tr>
+        <tr>
+          <td class="col-name">volume_delta</td>
+          <td class="col-type">LONG</td>
+          <td>Contracts gained since the last 5-minute snapshot. Captures the rate of accumulation, not just the total.</td>
+          <td class="col-ml">A spike of 1000 contracts in a single 5-minute window is more significant than the same volume spread across 4 hours.</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- TABLE 3: sweep events -->
+  <section id="sweep-events">
+    <h3>3. <code>options_sweep_events</code> <span class="badge badge-yellow">urgency signal</span></h3>
+
+    <p>A <strong>sweep</strong> occurs when a large options order is executed across multiple exchanges simultaneously — or very rapidly in sequence — rather than being posted as a limit order. The buyer is paying the ask (or above it) to guarantee immediate execution. This urgency is itself informative: they need to be filled <em>now</em>, before the price moves.</p>
+
+    <div class="callout callout-info">
+      <strong>How we infer sweeps:</strong> Schwab's API doesn't provide exchange-by-exchange fill data. Instead, we infer sweeps from the chain snapshot diff: if a single contract gains ≥500 contracts (1000 for TSLA, 5000 for SPY) between two 5-minute snapshots, <em>and</em> the last trade price was at or above the ask, we classify it as a sweep.
+    </div>
+
+    <table class="schema-table">
+      <thead>
+        <tr><th>Column</th><th>Type</th><th>What it is</th><th>ML relevance</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="col-name">side</td>
+          <td class="col-type">SYMBOL</td>
+          <td>"BUY" (traded above ask), "SELL" (below bid), or "UNKNOWN".</td>
+          <td class="col-ml">The most directional piece of data available. A BUY sweep means the aggressor paid up — they believe the option is cheap at that price.</td>
+        </tr>
+        <tr>
+          <td class="col-name">above_ask / below_bid</td>
+          <td class="col-type">BOOLEAN</td>
+          <td>Whether the fill price was outside the prevailing market. "Above ask" = buyer was aggressive and accepted slippage.</td>
+          <td class="col-ml">Willingness to pay above ask is a proxy for conviction/urgency — a separate feature from size.</td>
+        </tr>
+        <tr>
+          <td class="col-name">total_size</td>
+          <td class="col-type">LONG</td>
+          <td>Total contracts in the sweep print.</td>
+          <td class="col-ml">Size × aggressiveness = composite urgency score.</td>
+        </tr>
+        <tr>
+          <td class="col-name">premium</td>
+          <td class="col-type">DOUBLE</td>
+          <td>Total dollars paid for the sweep (avg_fill_price × size × 100).</td>
+          <td class="col-ml">A $1M+ sweep is institutional scale. Below $50k is likely retail.</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- TABLE 4: intraday bars -->
+  <section id="intraday-bars">
+    <h3>4. <code>underlying_intraday_bars</code> <span class="badge badge-blue">price context</span></h3>
+
+    <p>OHLCV price bars for the underlying stocks at multiple resolutions (1m, 5m, 15m, 1h, 1d). These do not describe options — they describe what the stock itself did. They serve two critical roles: providing <strong>context features</strong> at the time of signal detection, and providing the <strong>target labels</strong> (forward returns) for model training.</p>
+
+    <table class="schema-table">
+      <thead>
+        <tr><th>Column</th><th>Type</th><th>Purpose</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="col-name">bar_ts</td><td class="col-type">TIMESTAMP</td>
+          <td>Bar open time. With <code>resolution</code> as a partition key, you can reconstruct any timeframe.</td>
+        </tr>
+        <tr>
+          <td class="col-name">open / high / low / close</td><td class="col-type">DOUBLE</td>
+          <td>Standard OHLC. Used to compute returns, momentum, and technical features.</td>
+        </tr>
+        <tr>
+          <td class="col-name">volume</td><td class="col-type">LONG</td>
+          <td>Stock (not options) trading volume. Used to compute "volume ratio" — unusual stock volume amplifies or diminishes options signal quality.</td>
+        </tr>
+        <tr>
+          <td class="col-name">resolution</td><td class="col-type">SYMBOL</td>
+          <td>"1m", "5m", "15m", "1h", "1d". Different resolutions serve different feature windows.</td>
+        </tr>
+        <tr>
+          <td class="col-name">vwap</td><td class="col-type">DOUBLE</td>
+          <td>Volume-weighted average price. Institutional traders often anchor to VWAP; price relative to VWAP is a regime indicator.</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="callout callout-key">
+      <strong>The label factory:</strong> The nightly <code>fill_followthrough</code> job queries this table to compute <code>underlying_return_1d_fwd</code>, <code>underlying_return_5d_fwd</code>, and <code>underlying_return_10d_fwd</code> — the actual price outcome after each signal was detected. Without these labels there is no supervised ML.
+    </div>
+  </section>
+
+  <!-- TABLE 5: IV surface -->
+  <section id="iv-surface">
+    <h3>5. <code>iv_surface_snapshots</code> <span class="badge badge-purple">volatility regime</span></h3>
+
+    <p>The <strong>IV surface</strong> is a 3D landscape: at any moment, every expiry × strike combination has its own implied volatility. We collapse this into a handful of summary statistics per expiry — ATM IV, the 25-delta call/put IVs, and their difference (skew) — taken hourly. This captures how the market is "pricing fear" across time.</p>
+
+    <div class="diagram-wrap">
+      <div class="mermaid">
+graph LR
+    subgraph "IV Surface (one snapshot)"
+        direction TB
+        A["Near-term expiry\n(e.g. 7 DTE)"]
+        B["Mid-term expiry\n(e.g. 30 DTE)"]
+        C["Far-term expiry\n(e.g. 90 DTE)"]
+
+        A --> A1["ATM IV: 45%\ncall_25d: 38%\nput_25d: 52%\nskew: +14%"]
+        B --> B1["ATM IV: 35%\ncall_25d: 30%\nput_25d: 40%\nskew: +10%"]
+        C --> C1["ATM IV: 30%\ncall_25d: 27%\nput_25d: 35%\nskew: +8%"]
+    end
+
+    A1 & B1 & C1 --> TS["term_slope = 30% - 45% = -15%\n(inverted: near-term IV > far-term)"]
+
+    style TS fill:#1c2333,stroke:#f0883e,color:#f0883e
+      </div>
+      <p class="diagram-label">Fig 3 — IV surface per expiry. Inverted term structure (near > far) signals fear of an imminent event.</p>
+    </div>
+
+    <table class="schema-table">
+      <thead>
+        <tr><th>Column</th><th>What it measures</th><th>ML meaning</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="col-name">atm_iv</td>
+          <td>Implied volatility of the nearest-to-ATM call straddle for this expiry.</td>
+          <td class="col-ml">The "price" of uncertainty. Rising ATM IV before an event = market expecting a move.</td>
+        </tr>
+        <tr>
+          <td class="col-name">skew_25d</td>
+          <td>put_25d_iv − call_25d_iv. Positive = puts are more expensive than equivalent calls.</td>
+          <td class="col-ml">Put skew reflects downside fear. Extreme put skew before a signal = hedgers are already protecting, which can mean the "informed" trade is already partially priced in.</td>
+        </tr>
+        <tr>
+          <td class="col-name">iv_rank / iv_percentile</td>
+          <td>Where current ATM IV sits in its historical range (rank) or distribution (percentile).</td>
+          <td class="col-ml">High IV rank: options are "expensive" — a good time to sell premium. Low IV rank: options are cheap — good time to buy. Regime feature that interacts with all signals.</td>
+        </tr>
+        <tr>
+          <td class="col-name">iv_hv_ratio</td>
+          <td>ATM IV ÷ 20-day historical (realized) volatility.</td>
+          <td class="col-ml">IV &gt; HV: options are pricing in more future movement than has recently occurred — "vol premium." IV &lt; HV: options are unusually cheap. A ratio &gt; 1.3 or &lt; 0.7 is a strong regime signal.</td>
+        </tr>
+        <tr>
+          <td class="col-name">term_slope</td>
+          <td>Far-expiry ATM IV − near-expiry ATM IV (the "vol term structure").</td>
+          <td class="col-ml">Inverted term structure (negative slope) means near-term uncertainty is spiking — typically around earnings, macro events, or crisis. A key regime indicator that affects whether options signals should be bullish or defensive.</td>
+        </tr>
+        <tr>
+          <td class="col-name">hv_10d / hv_20d / hv_30d</td>
+          <td>10, 20, 30-day realized volatility computed from daily price returns.</td>
+          <td class="col-ml">Historical vol trend: is the stock getting more or less volatile? Rising HV suggests increasing uncertainty; falling HV suggests calm. Used to contextualize IV levels.</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- TABLE 6: daily summary -->
+  <section id="daily-summary">
+    <h3>6. <code>ticker_daily_summary</code> <span class="badge badge-green">daily aggregate</span></h3>
+
+    <p>An EOD roll-up of a full day of options activity per symbol. Where <code>options_chain_snapshots</code> is granular (one row per contract per 5-min snapshot), this is a single daily row capturing the day's highlights. It is cheaper to query for multi-month trend features and is the right table for day-level ML features.</p>
+
+    <table class="schema-table">
+      <thead>
+        <tr><th>Column</th><th>What it means</th><th>ML use</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="col-name">put_call_volume_ratio</td>
+          <td>Total put volume ÷ total call volume for the day.</td>
+          <td class="col-ml">Ratio &gt; 1 = more puts traded (bearish hedging). Rolling 5-day P/C ratio trend is one of the most cited market sentiment indicators.</td>
+        </tr>
+        <tr>
+          <td class="col-name">unusual_call_events / unusual_put_events</td>
+          <td>Count of detected unusual volume events, by side.</td>
+          <td class="col-ml">A day with 5 unusual call events is qualitatively different from a day with 1. Momentum feature: multiple events in the same direction = conviction.</td>
+        </tr>
+        <tr>
+          <td class="col-name">total_call_premium / total_put_premium</td>
+          <td>Total dollars in unusual call/put events today.</td>
+          <td class="col-ml">Dollar-weighted directional bias. $5M in unusual calls vs $200k in unusual puts = strongly bullish flow regardless of event count.</td>
+        </tr>
+        <tr>
+          <td class="col-name">max_single_premium</td>
+          <td>Largest single unusual event premium today.</td>
+          <td class="col-ml">One $3M print is fundamentally different from thirty $100k prints. Block trades are institutional; small events can be retail.</td>
+        </tr>
+        <tr>
+          <td class="col-name">dominant_expiry / dominant_strike</td>
+          <td>The expiry and strike with the most unusual volume activity today.</td>
+          <td class="col-ml">When unusual volume concentrates on a specific strike, it becomes a "magnet" — the stock may be pinned there at expiry due to market-maker gamma hedging.</td>
+        </tr>
+        <tr>
+          <td class="col-name">iv_change_1d</td>
+          <td>Today's IV rank minus yesterday's IV rank.</td>
+          <td class="col-ml">IV expanding rapidly (e.g., +15 IV rank in one day) signals an anticipated event. A signal detected on a day of expanding IV has different expected returns than one on a flat-IV day.</td>
+        </tr>
+        <tr>
+          <td class="col-name">underlying_vol_ratio</td>
+          <td>Today's stock volume ÷ 20-day average stock volume.</td>
+          <td class="col-ml">High stock volume alongside unusual options volume = institutional participation confirmed on both sides. Low stock volume with unusual options = may be noise or speculative.</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+
+  <!-- ══════════════════════════════════════════════
+       POSTGRES TABLES
+  ═══════════════════════════════════════════════ -->
+  <h2 id="postgres-header" style="margin-top:60px">PostgreSQL Tables <span class="badge badge-purple">reference &amp; signals</span></h2>
+
+  <p>PostgreSQL holds the <em>relational fabric</em> of the system — the symbol universe, the calibration data (baselines), and the curated training set (signal catalog). Unlike QuestDB, rows here can be updated in place: signal catalog rows get enriched over time with more context and forward returns.</p>
+
+  <!-- watchlist -->
+  <section id="watchlist">
+    <h3>1. <code>watchlist</code> <span class="badge badge-blue">universe</span></h3>
+
+    <p>The set of symbols being actively monitored. The scheduler reads this table every cycle to decide which symbols to collect. Adding a symbol here starts collection within the next 5 minutes — no code change required.</p>
+
+    <div class="callout callout-info">
+      The initial 13-symbol universe is seeded on <code>make db-init</code>. It covers the highest unusual-options-volume tickers by design: mega-cap tech (TSLA, NVDA, AAPL, AMD, META, MSFT, AMZN), index ETFs (SPY, QQQ), macro instruments (GLD, TLT), and index options (SPX/SPXW). Each has different collection frequencies and detection thresholds calibrated to its typical volume profile. See the <a href="#ticker-universe">Ticker Universe</a> section for full descriptions.
+    </div>
+
+    <table class="schema-table">
+      <thead>
+        <tr><th>Column</th><th>Purpose</th></tr>
+      </thead>
+      <tbody>
+        <tr><td class="col-name">priority</td><td><strong>Tier 1</strong> (TSLA, NVDA, SPY, QQQ, AAPL) · <strong>Tier 2</strong> (AMD, META, AMZN, MSFT, SPX, SPXW) · <strong>Tier 3</strong> (GLD, TLT). Controls collection cadence and detection thresholds. Tier 1 symbols also receive 1m and 5m intraday bar collection for the intraday support/resistance pipeline.</td></tr>
+        <tr><td class="col-name">active</td><td>Boolean kill-switch. Set to FALSE to pause collection without deleting the symbol's history.</td></tr>
+        <tr><td class="col-name">earnings_date</td><td>Next earnings date. Used by the signal catalog to compute <code>days_to_earnings</code> — one of the most important context features (signals within 14 days of earnings behave very differently).</td></tr>
+      </tbody>
+    </table>
+
+    <div class="callout callout-key">
+      <strong>Tier 1 — additional data: 1m and 5m candles.</strong> Beyond chain snapshots and IV surface, Tier 1 symbols (TSLA, NVDA, SPY, QQQ, AAPL) are also collected at 1-minute and 5-minute bar resolution. These granular price bars are stored in <code>underlying_intraday_bars</code> and are intended for a future ML pipeline focused on <strong>intraday support and resistance line detection</strong> — identifying key price levels where options gamma exposure and historical order flow cluster, and using them as entry/exit triggers for short-duration options positions.
+    </div>
+  </section>
+
+  <!-- baseline -->
+  <section id="baseline">
+    <h3>2. <code>options_volume_baseline</code> <span class="badge badge-yellow">calibration</span></h3>
+
+    <p>This table answers the question: <strong>"what is normal?"</strong> For every (symbol, expiry, strike, option_type) combination, it stores the 5/10/20/30-day average volume. The unusual volume detector cannot function without it — it needs to know what 3× normal actually means for this specific contract.</p>
+
+    <div class="callout callout-warn">
+      <strong>Staleness risk:</strong> This table is recomputed nightly by the EOD job from the last 30 days of QuestDB chain snapshots. If the baseline hasn't been refreshed (e.g., first week of data collection), volume ratios will be meaningless. This is why historical backfill is critical before running the detector.
+    </div>
+
+    <table class="schema-table">
+      <thead>
+        <tr><th>Column</th><th>Meaning</th><th>Why multiple windows</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="col-name">avg_volume_20d</td>
+          <td>Mean daily volume over the last 20 trading days for this exact contract.</td>
+          <td rowspan="4" style="color:var(--muted);font-size:.85em">Short windows (5d) react faster to recent changes in the contract's popularity but are noisier. Long windows (30d) are stable but may miss that a previously quiet contract has become interesting. The ML model can use the ratio of short-to-long-window baselines as a "volume acceleration" feature — if avg_5d &gt; avg_20d, the contract has been gaining attention.</td>
+        </tr>
+        <tr><td class="col-name">avg_volume_5d</td><td>5-day average — captures very recent trends.</td></tr>
+        <tr><td class="col-name">pct_90_volume</td><td>90th percentile of daily volume. A single 10× outlier day won't inflate the mean.</td></tr>
+        <tr><td class="col-name">trading_days_count</td><td>How many days of data the average is based on — confidence proxy.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- signal catalog -->
+  <section id="signal-catalog">
+    <h3>3. <code>signal_catalog</code> <span class="badge badge-red">ML training data</span></h3>
+
+    <p>This is the <strong>most important table for the ML pipeline</strong>. Every row is one detected unusual volume event, enriched with context features at detection time, and (later) with forward-return labels showing what actually happened. This is what a model learns from.</p>
+
+    <p>Think of it as a ledger of hypotheses: each row says "on this date, someone made this large options bet — here is everything we knew at that moment, and here is what happened next."</p>
+
+    <div class="diagram-wrap">
+      <div class="mermaid">
+graph LR
+    subgraph DT["At Detection Time (T)"]
+        F1["Signal features:\nvolume_ratio_20d\npremium_total\niv_rank\ndelta\notm_pct\ndays_to_expiry\n..."]
+        F2["Market context:\nvix_at_detection\nspy_return_5d\niv_hv_ratio\nput_call_ratio_1d\ndays_to_earnings\n..."]
+    end
+
+    subgraph FW["After Nightly Fill (T+1, T+5, T+10)"]
+        L1["Labels:\nunderlying_return_1d_fwd\nunderlying_return_5d_fwd\nunderlying_return_10d_fwd\noption_return_5d\ndirection_correct\nmove_5d_exceeded_3pct\n..."]
+    end
+
+    subgraph ML["ML Score (after MarketAI)"]
+        S1["ml_signal_score: 0.83\nml_direction_score: 0.71\nml_model_version: v2.1"]
+    end
+
+    DT --> |"Row written\nat detection"| FW
+    FW --> |"Labels filled\nnightly"| ML
+
+    style DT fill:#1c2333,stroke:#30363d
+    style FW fill:#1c2333,stroke:#1f6feb
+    style ML fill:#1a1230,stroke:#6e40c9
+      </div>
+      <p class="diagram-label">Fig 4 — Signal catalog row lifecycle: detection → labeling → ML scoring</p>
+    </div>
+
+    <h4>Context Features (captured at detection time)</h4>
+    <table class="schema-table">
+      <thead>
+        <tr><th>Feature</th><th>Source</th><th>Why it matters</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="col-name">days_to_earnings</td>
+          <td>Computed from <code>earnings_calendar</code></td>
+          <td class="col-ml">Options signals within 14 days of earnings are dramatically different in nature: buying OTM calls pre-earnings is a common retail trade with high noise. The same signal 40 days before earnings is more likely informed.</td>
+        </tr>
+        <tr>
+          <td class="col-name">vix_at_detection</td>
+          <td>Fetched from VIX quote at detection time</td>
+          <td class="col-ml">VIX &gt; 25 = high-fear regime. Unusual options volume in high-VIX environments tends to be defensive (hedging), not directional. Low VIX unusual volume is often more actionable.</td>
+        </tr>
+        <tr>
+          <td class="col-name">spy_return_5d</td>
+          <td>5-day return from <code>underlying_intraday_bars</code></td>
+          <td class="col-ml">Market momentum context. A bullish TSLA call sweep on a week where SPY has fallen 4% reads very differently than the same sweep on an up-trending market.</td>
+        </tr>
+        <tr>
+          <td class="col-name">iv_hv_ratio</td>
+          <td>From <code>iv_surface_snapshots</code></td>
+          <td class="col-ml">If IV is already 1.5× realized vol, buying options is expensive and requires a very large move to profit. If IV &lt; HV, options are cheap relative to recent movement.</td>
+        </tr>
+        <tr>
+          <td class="col-name">underlying_return_5d</td>
+          <td>Prior 5-day return from price bars</td>
+          <td class="col-ml">Momentum: is the stock already in a trend? Late-trend signals have lower forward returns than early-trend signals on average.</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h4>Label Columns (filled by nightly job)</h4>
+    <table class="schema-table">
+      <thead>
+        <tr><th>Label</th><th>What it measures</th><th>ML use</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="col-name">underlying_return_Nd_fwd</td>
+          <td>Stock price return from signal date to N days later (1, 2, 5, 10).</td>
+          <td class="col-ml">Primary regression target for "how much will the stock move?" Calls should be trained against positive future returns; puts against negative.</td>
+        </tr>
+        <tr>
+          <td class="col-name">direction_correct</td>
+          <td>Boolean: did the stock move in the direction implied by the option? (call + stock went up, or put + stock went down).</td>
+          <td class="col-ml">Binary classification target. Easier to model than the magnitude. "Was this signal right?" as a yes/no.</td>
+        </tr>
+        <tr>
+          <td class="col-name">move_5d_exceeded_3pct</td>
+          <td>Boolean: did the stock move ≥ 3% in the correct direction within 5 days?</td>
+          <td class="col-ml">A practical "actionable" threshold. A 0.5% move is typically not worth acting on; 3%+ is a real opportunity for the option buyer.</td>
+        </tr>
+        <tr>
+          <td class="col-name">option_return_5d</td>
+          <td>Mark of the option 5 days later ÷ mark at detection − 1. Actual P&amp;L on the option.</td>
+          <td class="col-ml">More informative than stock return alone because it accounts for theta decay and IV crush. An option buyer needs the stock to move enough and fast enough to overcome decay.</td>
+        </tr>
+        <tr>
+          <td class="col-name">underlying_max_fav_5d</td>
+          <td>Maximum favorable excursion in 5 days (best price the trade would have reached).</td>
+          <td class="col-ml">Used for exit optimization: even if the option expired worthless, was there a window to take profits? Useful for training a "when to exit" model.</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- signal clusters -->
+  <section id="signal-clusters">
+    <h3>4. <code>signal_clusters</code> <span class="badge badge-orange">composite signals</span></h3>
+
+    <p>When multiple contracts in the same ticker fire unusual volume alerts within the same trading hour, they are grouped into a single cluster event. A cluster is a stronger signal than any individual event because it suggests broad, coordinated activity across the option chain — not just a single speculative bet on one strike.</p>
+
+    <div class="callout callout-tip">
+      <strong>Example:</strong> If NVDA sees unusual volume simultaneously on the $120 call, $125 call, and $130 call for the same expiry, that's a cluster. Someone is buying multiple strikes, which is an "options sweep across strikes" — more likely a large institution taking a broad position than a retail trader making a single speculative bet.
+    </div>
+
+    <table class="schema-table">
+      <thead>
+        <tr><th>Column</th><th>What it captures</th></tr>
+      </thead>
+      <tbody>
+        <tr><td class="col-name">call_put_premium_ratio</td><td>Total call premium ÷ total put premium in the cluster. &gt;1 = net bullish flow. Used to classify cluster direction even when individual events are mixed.</td></tr>
+        <tr><td class="col-name">strike_range_pct</td><td>(highest strike − lowest strike) ÷ ATM price. A tight range (0–5%) = conviction on a specific price target. Wide range = hedging a broad move.</td></tr>
+        <tr><td class="col-name">weighted_delta</td><td>Premium-weighted average delta across all legs. Gives a portfolio-level direction: +0.35 means the cluster is net long ~35 cents of delta per dollar of exposure.</td></tr>
+        <tr><td class="col-name">weighted_iv_rank</td><td>Premium-weighted average IV rank. High IV rank cluster = premium-selling mindset; low IV rank = buying cheap options before an expected vol expansion.</td></tr>
+        <tr><td class="col-name">dte_range</td><td>max_dte − min_dte across the cluster. A tight DTE range means conviction on a specific timing; wide range hedges across time periods.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- earnings calendar -->
+  <section id="earnings">
+    <h3>5. <code>earnings_calendar</code> <span class="badge badge-yellow">event context</span></h3>
+
+    <p>Earnings announcements are the single largest driver of options unusual volume — the entire market knows the date in advance, and institutions, retail traders, and hedgers all position before it. Without knowing how close a signal is to an earnings event, you cannot correctly interpret its meaning.</p>
+
+    <table class="schema-table">
+      <thead>
+        <tr><th>Column</th><th>Purpose</th></tr>
+      </thead>
+      <tbody>
+        <tr><td class="col-name">earnings_time</td><td>"BMO" (before market open) or "AMC" (after market close). AMC earnings allow traders to position intraday before the report — which changes how unusual volume in the preceding hours should be interpreted.</td></tr>
+        <tr><td class="col-name">expected_move_pct</td><td>The options-implied expected move (derived from ATM straddle price ÷ stock price). If the market expects a ±8% move and a signal targets a strike 15% OTM, that strike is actually within reach — not a lottery ticket.</td></tr>
+        <tr><td class="col-name">actual_move_pct</td><td>What actually happened. Compared to expected_move_pct to compute whether the market over- or under-estimated the event. Stocks that consistently beat their expected move are candidates for aggressive pre-earnings positioning.</td></tr>
+        <tr><td class="col-name">eps_surprise_pct</td><td>(Actual − Expected) ÷ |Expected|. Positive surprise = stock likely up. This is filled in after the report and used for labeling: did the signal precede a positive or negative earnings surprise?</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+
+  <!-- ══════════════════════════════════════════════
+       ML PIPELINE
+  ═══════════════════════════════════════════════ -->
+  <h2 id="ml-overview" style="margin-top:60px">The ML Pipeline</h2>
+
+  <p>The data model above was designed to support a specific ML architecture. This section explains how the tables connect into a working pipeline, what each model is trying to learn, and how predictions flow back into the system.</p>
+
+  <div class="pipeline">
+    <div class="pipe-step">
+      <div class="pipe-node">
+        <h4 style="color:var(--accent)">Step 1 — Data Collection</h4>
+        <p>Schwab API → collectors → QuestDB + Postgres. Raw tape plus detected events accumulate over days/weeks. No ML yet — just faithful recording.</p>
+      </div>
+    </div>
+    <div class="pipe-arrow"></div>
+    <div class="pipe-step">
+      <div class="pipe-node">
+        <h4 style="color:var(--green)">Step 2 — Label Generation</h4>
+        <p>Nightly EOD job fills forward returns in <code>signal_catalog</code>. Each signal row now has both input features and output labels. This is the supervised learning dataset.</p>
+      </div>
+    </div>
+    <div class="pipe-arrow"></div>
+    <div class="pipe-step">
+      <div class="pipe-node">
+        <h4 style="color:var(--yellow)">Step 3 — Feature Engineering</h4>
+        <p>MarketAI joins <code>signal_catalog</code> with <code>iv_surface_snapshots</code>, <code>ticker_daily_summary</code>, <code>underlying_intraday_bars</code>, and <code>earnings_calendar</code> to build a rich feature matrix per signal.</p>
+      </div>
+    </div>
+    <div class="pipe-arrow"></div>
+    <div class="pipe-step">
+      <div class="pipe-node">
+        <h4 style="color:var(--orange)">Step 4 — Model Training</h4>
+        <p>Two models: (a) a <strong>regime classifier</strong> that labels the current market environment, and (b) a <strong>signal scorer</strong> that predicts whether a detected event will lead to a profitable move given the current regime.</p>
+      </div>
+    </div>
+    <div class="pipe-arrow"></div>
+    <div class="pipe-step">
+      <div class="pipe-node">
+        <h4 style="color:var(--purple)">Step 5 — Inference &amp; Scoring</h4>
+        <p>On each new detected event, the trained model produces <code>ml_signal_score</code> (0–1, overall conviction) and <code>ml_direction_score</code> (0–1, directional confidence). Written back to <code>signal_catalog</code>. Exposed via MCP tools for Claude to query.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- features -->
+  <section id="features">
+    <h3>Feature Engineering</h3>
+
+    <p>The model sees features from four groups. The power comes from their <em>interaction</em> — a high volume ratio is much more meaningful when IV is low (options are cheap, so someone is buying them cheaply before a move) than when IV is high (maybe it's just speculative premium-chasing).</p>
+
+    <div class="feat-group">
+      <div class="feat-label" style="color:var(--red)">Volume Signal<br/>Features</div>
+      <div class="feat-list">
+        <span>volume_ratio_20d</span>
+        <span>vol_oi_ratio</span>
+        <span>premium_total</span>
+        <span>volume_delta</span>
+        <span>avg_volume_5d / avg_volume_20d</span>
+        <span>pct_90_volume</span>
+        <span>call_put_premium_ratio</span>
+        <span>unusual_call_events (1d)</span>
+        <span>is_sweep</span>
+        <span>above_ask</span>
+      </div>
+    </div>
+
+    <div class="feat-group">
+      <div class="feat-label" style="color:var(--purple)">Volatility &amp;<br/>Options Features</div>
+      <div class="feat-list">
+        <span>iv_rank</span>
+        <span>iv_percentile</span>
+        <span>iv_hv_ratio</span>
+        <span>atm_iv</span>
+        <span>skew_25d</span>
+        <span>term_slope</span>
+        <span>iv_change_1d</span>
+        <span>delta</span>
+        <span>gamma</span>
+        <span>vega</span>
+        <span>theta / mark (decay cost)</span>
+        <span>otm_pct</span>
+        <span>days_to_expiry</span>
+        <span>ba_spread_pct</span>
+      </div>
+    </div>
+
+    <div class="feat-group">
+      <div class="feat-label" style="color:var(--green)">Price / Momentum<br/>Features</div>
+      <div class="feat-list">
+        <span>underlying_return_1d</span>
+        <span>underlying_return_5d</span>
+        <span>underlying_vol_ratio</span>
+        <span>spy_return_5d</span>
+        <span>price vs VWAP</span>
+        <span>5d momentum z-score</span>
+        <span>ATR (avg true range)</span>
+        <span>hv_10d / hv_20d / hv_30d</span>
+      </div>
+    </div>
+
+    <div class="feat-group">
+      <div class="feat-label" style="color:var(--yellow)">Market Regime<br/>Features</div>
+      <div class="feat-list">
+        <span>vix_at_detection</span>
+        <span>spy_iv_rank</span>
+        <span>spy_term_slope</span>
+        <span>gld_flow_direction</span>
+        <span>tlt_flow_direction</span>
+        <span>put_call_ratio_1d</span>
+        <span>days_to_earnings</span>
+        <span>session (REGULAR/PRE)</span>
+        <span>day_of_week</span>
+        <span>detection_method</span>
+      </div>
+    </div>
+
+    <div class="callout callout-key">
+      <strong>The regime interaction:</strong> Features from different groups are designed to interact multiplicatively. For example: <code>volume_ratio_20d × (1 / iv_hv_ratio)</code> = "how anomalous is the volume, adjusted for whether options are cheap or expensive?" A 5× volume spike when IV is 0.7× HV (options are cheap) is much more interesting than the same spike when IV is 1.5× HV (options are expensive and people may just be chasing volatility premium).
+    </div>
+  </section>
+
+  <!-- target variable -->
+  <section id="target">
+    <h3>Target Variable</h3>
+
+    <p>The model can be trained against multiple targets from <code>signal_catalog</code>. Each answers a slightly different question:</p>
+
+    <div class="card-grid">
+      <div class="card-sm">
+        <h4>direction_correct</h4>
+        <p style="color:var(--muted);font-size:.85em"><strong>Classification.</strong> Binary: did the stock move in the direction implied by the option type? This is the simplest version — "was this signal right?" Baseline accuracy should be ~50% (coin flip), and a good model should reach 60–70%.</p>
+      </div>
+      <div class="card-sm">
+        <h4>move_5d_exceeded_3pct</h4>
+        <p style="color:var(--muted);font-size:.85em"><strong>Classification.</strong> Did the stock move ≥3% in the right direction within 5 days? This is a practical "actionable" threshold — it filters out correct-but-tiny moves that don't generate real P&amp;L.</p>
+      </div>
+      <div class="card-sm">
+        <h4>option_return_5d</h4>
+        <p style="color:var(--muted);font-size:.85em"><strong>Regression.</strong> The option's actual P&amp;L in 5 days. Harder to model but most useful. Accounts for theta decay, IV crush, and whether you could have exited at a profit. Predicting this directly makes the model "options-aware."</p>
+      </div>
+      <div class="card-sm">
+        <h4>underlying_return_5d_fwd</h4>
+        <p style="color:var(--muted);font-size:.85em"><strong>Regression.</strong> The underlying stock return. Simpler to model and noisier. Useful for training a model that operates on the stock level, not just the options level.</p>
+      </div>
+    </div>
+
+    <div class="callout callout-warn">
+      <strong>Survivorship / look-ahead bias:</strong> Features like <code>days_to_earnings</code> must be computed using the earnings date <em>as it was known at detection time</em>. Similarly, <code>iv_rank</code> must use the 52-week IV range as of the detection date, not the full eventual range. The nightly baseline refresh handles this correctly — but it is a critical correctness invariant to maintain in any model training code.
+    </div>
+  </section>
+
+  <!-- model types -->
+  <section id="model-types">
+    <h3>Model Architecture</h3>
+
+    <p>Two models work together. The regime model runs once per day and sets the context. The signal model runs per-event at detection time.</p>
+
+    <div class="diagram-wrap">
+      <div class="mermaid">
+graph TB
+    subgraph Daily["Daily (4:30 PM ET)"]
+        RM["Regime Model\nGradient Boosted Tree"]
+        RIN["Inputs:\nSPY iv_rank, spy_term_slope\nvix_at_detection\ngld_flow_direction\ntlt_flow_direction\nput_call_ratio_1d (SPY)\nspy_return_5d\nhv_20d trend"]
+        ROUT["Output: regime_label\n0 = Low Vol / Bullish\n1 = Transitional\n2 = High Vol / Defensive"]
+        RIN --> RM --> ROUT
+    end
+
+    subgraph PerEvent["Per-Signal (real-time)"]
+        SM["Signal Model\nGradient Boosted Tree +\nCalibrated Probability"]
+        SIN["Inputs:\nAll signal features\n+ current regime_label\n+ is_cluster\n+ days_to_earnings\n+ cross-ticker cluster flags"]
+        SOUT["Outputs:\nml_signal_score: 0-1\nml_direction_score: 0-1"]
+        SIN --> SM --> SOUT
+    end
+
+    ROUT -.->|"regime context"| SIN
+
+    style Daily fill:#1c2333,stroke:#30363d
+    style PerEvent fill:#1a1230,stroke:#6e40c9
+      </div>
+      <p class="diagram-label">Fig 5 — Two-model architecture: regime sets the context, signal model scores each event</p>
+    </div>
+  </section>
+
+  <!-- regime model -->
+  <section id="regime">
+    <h3>Regime Model</h3>
+
+    <p>The regime model exists because the <em>same</em> unusual volume signal means completely different things in different market environments. A large TSLA call sweep means very little when VIX is 35 and SPY is in a death spiral — it may just be speculation or hedging by dealers. The exact same signal with VIX at 14 and SPY in a quiet uptrend is a much stronger actionable signal.</p>
+
+    <div class="card-grid">
+      <div class="card-sm">
+        <h4 style="color:var(--green)">Regime 0: Low Vol / Risk-On</h4>
+        <p style="font-size:.83em;color:var(--muted)">VIX below 18, SPY above its 20-day MA, flat or normal term structure, TLT put flow (rates expected to rise = economy OK). Call sweeps are most predictive in this regime. Options are cheap (IV/HV &lt; 1.0).</p>
+      </div>
+      <div class="card-sm">
+        <h4 style="color:var(--yellow)">Regime 1: Transitional</h4>
+        <p style="font-size:.83em;color:var(--muted)">VIX 18–25, mixed signals. SPY may be flat or choppy. Signal quality is lower — requires higher conviction thresholds (higher volume ratio, larger premium). Increase caution.</p>
+      </div>
+      <div class="card-sm">
+        <h4 style="color:var(--red)">Regime 2: High Vol / Defensive</h4>
+        <p style="font-size:.83em;color:var(--muted)">VIX above 25, inverted term structure, TLT call flow (rates expected to fall = fear). In this regime, put sweeps on SPY/SPX are hedging, not directional bets. Most "bullish" single-stock signals are noise. Model discounts positive signals heavily.</p>
+      </div>
+    </div>
+
+    <p>The GLD and TLT flow data in <code>ticker_daily_summary</code> are uniquely valuable here — they capture cross-asset flows that reveal macro positioning without requiring access to bond or commodity futures data.</p>
+  </section>
+
+  <!-- signal scoring -->
+  <section id="signal-scoring">
+    <h3>Signal Scoring and Inference Loop</h3>
+
+    <p>Once a model is trained, it runs on every new signal in near-real time. The <code>ml_signal_score</code> written back to <code>signal_catalog</code> is exposed through the MCP tool <code>get_signal_catalog()</code> so Claude and MarketAI can query: "what are the highest-confidence signals in the last 24 hours?"</p>
+
+    <div class="callout callout-tip">
+      <strong>Feedback loop:</strong> As more labeled signals accumulate (each trading day adds new labels to yesterday's signals), the model can be retrained with more data. The signal catalog is designed as a living training set that grows daily and becomes more accurate over time. Starting with the best-covered symbols (TSLA, NVDA) and adding symbols gradually ensures the model isn't underfit from sparse historical data.
+    </div>
+
+    <p>The <code>ml_model_version</code> column in <code>signal_catalog</code> allows you to retroactively re-score all historical signals when a new model version is deployed — enabling proper A/B comparison between model versions without losing the historical ground truth.</p>
+  </section>
+
+
+  <!-- ══════════════════════════════════════════════
+       KEY CONCEPTS
+  ═══════════════════════════════════════════════ -->
+  <h2 id="concepts-header" style="margin-top:60px">Key Concepts</h2>
+
+  <section id="unusual-volume-concept">
+    <h3>What "Unusual Options Volume" Actually Means</h3>
+
+    <p>Options volume is unusual when it significantly exceeds the historical baseline for that specific contract. The word "specific" is critical — it's not just total options volume for a stock, but volume on one particular strike, one expiry, and one side (call or put) that looks anomalous.</p>
+
+    <p>Why does this matter? Because when someone buys 5,000 contracts of the TSLA $300 call expiring in 3 weeks, they are making a very precise bet: they believe the stock will be above $300 in 3 weeks. This is not a generic "I think TSLA will go up" statement — it is a specific, expensive commitment with a defined profit profile. Large unusual volume on a specific contract is therefore a statement about where someone with conviction (and capital) thinks the price will be.</p>
+
+    <div class="callout callout-info">
+      <strong>The detection logic:</strong> <code>volume / avg_volume_20d ≥ 3.0</code> AND <code>volume ≥ 500 contracts</code> AND <code>premium ≥ $50,000</code>. The ratio catches relative anomalies; the absolute volume floor prevents triggering on illiquid contracts where 3× normal is still tiny; the premium floor ensures real capital is at risk.
+    </div>
+  </section>
+
+  <section id="greeks">
+    <h3>The Greeks: A Cheat Sheet for ML Practitioners</h3>
+
+    <p>The Greeks are the option's "risk sensitivities" — they describe how the option's price responds to changes in the world. For ML purposes, they are features that describe the nature and risk profile of each contract in the signal.</p>
+
+    <div class="diagram-wrap">
+      <div class="mermaid">
+graph LR
+    subgraph Stock["If stock price changes..."]
+        D["Delta\n± $0.50 / $1 stock move\nRanges: calls 0→+1, puts -1→0"]
+        G["Gamma\nHow fast delta changes\nPeaks near ATM, near expiry"]
+    end
+
+    subgraph Time["If time passes..."]
+        T["Theta\n-$0.05/day (typical)\nAlways negative for buyers"]
+    end
+
+    subgraph Vol["If implied vol changes..."]
+        V["Vega\n+$0.20 per 1% IV rise\nHigher for long-dated options"]
+    end
+
+    subgraph Rates["If interest rates change..."]
+        R["Rho\nSmall for short-dated options\nLarger for LEAPS"]
+    end
+
+    style Stock fill:#1c2333,stroke:#30363d
+    style Time fill:#1c2333,stroke:#30363d
+    style Vol fill:#1c2333,stroke:#30363d
+    style Rates fill:#1c2333,stroke:#30363d
+      </div>
+      <p class="diagram-label">Fig 6 — The Greeks as sensitivity measurements</p>
+    </div>
+
+    <h4>How the Greeks inform signal interpretation</h4>
+    <ul>
+      <li><strong>Low delta (0.05–0.20 = deep OTM):</strong> These are "lottery ticket" options. Cheap, but require a large move. Large unusual volume here means someone expects a very large move. Often retail speculation, but occasionally the highest-conviction institutional bets (the famous "10-bagger" plays).</li>
+      <li><strong>Medium delta (0.25–0.45 = OTM/near-ATM):</strong> The sweet spot for unusual volume signals. Enough gamma leverage to matter, cheap enough to buy in size. This is where well-informed positioning typically lives.</li>
+      <li><strong>High delta (0.50–0.80 = ATM/ITM):</strong> More expensive, behaves more like stock. Large ITM call buying often represents a synthetic long stock position — hedging or rolling an existing equity position. Less informative for predicting new moves.</li>
+      <li><strong>High vega + low IV rank:</strong> Someone buying high-vega (long-dated) options when IV is historically cheap is positioning for an IV expansion event — they expect uncertainty to increase. Strong forward signal.</li>
+      <li><strong>High theta / short DTE:</strong> 0–7 DTE options have severe time decay. Buying them aggressively means extreme conviction about an immediate near-term catalyst. Highly speculative, but when correct the payoffs are massive.</li>
+    </ul>
+  </section>
+
+  <section id="iv-concepts">
+    <h3>IV Rank and IV Percentile</h3>
+
+    <p>These two numbers answer the same question — "is implied volatility high or low right now?" — but in slightly different ways.</p>
+
+    <div class="card-grid">
+      <div class="card-sm">
+        <h4>IV Rank</h4>
+        <p style="font-size:.85em;color:var(--muted)">(current IV − 52-week low IV) ÷ (52-week high IV − 52-week low IV) × 100. A rank of 75 means current IV is 75% of the way from the year's low to the year's high. <br/><br/><strong>Weakness:</strong> A single spike (e.g., earnings) can dominate the range and make all other days look compressed.</p>
+      </div>
+      <div class="card-sm">
+        <h4>IV Percentile</h4>
+        <p style="font-size:.85em;color:var(--muted)">% of past-year days where IV was lower than today. A percentile of 80 means today's IV is higher than 80% of days in the past year. <br/><br/><strong>Strength:</strong> More robust to outliers. A single earnings-IV spike doesn't distort it the way it does IV rank.</p>
+      </div>
+    </div>
+
+    <p><strong>For the ML model:</strong> IV rank and percentile are used two ways: (1) as regime features — high IV rank environment = different signal behavior, and (2) as option-quality filters — buying options when IV is at 90th percentile is usually poor risk/reward (you're buying expensive insurance).</p>
+  </section>
+
+  <section id="informed-flow">
+    <h3>Informed vs. Retail Flow: The Core Challenge</h3>
+
+    <p>The fundamental problem in unusual options volume analysis is that <strong>most anomalous trades are noise</strong>, not signal. The options market is full of retail traders making aggressive, wrong bets. The ML model's entire purpose is to learn which unusual trades actually precede price moves and which don't.</p>
+
+    <p>Empirically, the features that separate informed from retail flow tend to be:</p>
+
+    <table class="schema-table">
+      <thead>
+        <tr><th>Feature</th><th>Retail (noisy)</th><th>Institutional/Informed (signal)</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Premium size</td>
+          <td>&lt;$100k</td>
+          <td>$500k+ (true capital commitment)</td>
+        </tr>
+        <tr>
+          <td>DTE</td>
+          <td>0–7 days (YOLO trades)</td>
+          <td>14–60 days (planned positioning)</td>
+        </tr>
+        <tr>
+          <td>Strike (moneyness)</td>
+          <td>Deep OTM (&gt;30% OTM)</td>
+          <td>Near-ATM to moderate OTM (5–20% OTM)</td>
+        </tr>
+        <tr>
+          <td>Bid-ask spread</td>
+          <td>Wide (illiquid contracts)</td>
+          <td>Tight (liquid, easy to fill large size)</td>
+        </tr>
+        <tr>
+          <td>Market context</td>
+          <td>During market momentum / news</td>
+          <td>Before news, in calm periods</td>
+        </tr>
+        <tr>
+          <td>vol/OI ratio</td>
+          <td>&lt;0.5 (normal activity)</td>
+          <td>&gt;1.0 (new large position being opened)</td>
+        </tr>
+        <tr>
+          <td>Multi-strike cluster</td>
+          <td>Single strike</td>
+          <td>Multiple strikes same expiry (systematic)</td>
+        </tr>
+        <tr>
+          <td>Time of day</td>
+          <td>Market open (reactive)</td>
+          <td>10am–2pm (deliberate, not reactive)</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="callout callout-key">
+      <strong>TSLA caveat:</strong> TSLA is unique in that retail participation is so high that even large unusual volume can be retail meme momentum. The model should learn a TSLA-specific discount factor — especially during high-VIX days and on days when the market is broadly falling (TSLA retail behavior correlates with SPY direction). This is why <code>spy_return_5d</code>, <code>vix_at_detection</code>, and the regime label are especially important for TSLA signals.
+    </div>
+  </section>
+
+
+  <!-- ══════════════════════════════════════════════
+       COLLECTION SCHEDULE REFERENCE
+  ═══════════════════════════════════════════════ -->
+  <h2>Collection Schedule Reference</h2>
+
+  <table class="schema-table">
+    <thead>
+      <tr><th>Job</th><th>Frequency</th><th>Window</th><th>Writes to</th><th>Why this cadence</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Chain snapshot + detection</td>
+        <td>Every 5 min</td>
+        <td>9:30–4:00pm ET, Mon–Fri</td>
+        <td><code>options_chain_snapshots</code>, <code>options_unusual_volume_events</code>, <code>signal_catalog</code></td>
+        <td>5 minutes is short enough to catch intraday sweeps (which execute in seconds to minutes) while staying within Schwab's rate limit for 13 symbols.</td>
+      </tr>
+      <tr>
+        <td>1m intraday bars <span class="badge badge-green">Tier 1</span></td>
+        <td>Every 1 min</td>
+        <td>9:30–4:10pm ET</td>
+        <td><code>underlying_intraday_bars</code> (resolution=1m)</td>
+        <td>Finest available resolution. Needed for momentum features, precise entry/exit timing in the options model, and the future intraday support/resistance pipeline.</td>
+      </tr>
+      <tr>
+        <td>5m intraday bars <span class="badge badge-green">Tier 1</span></td>
+        <td>Every 5 min</td>
+        <td>9:30–4:10pm ET</td>
+        <td><code>underlying_intraday_bars</code> (resolution=5m)</td>
+        <td>Primary resolution for the future intraday support/resistance ML pipeline. 5-minute bars are the standard input for most technical analysis studies and pattern detection. Runs concurrent with chain snapshot collection.</td>
+      </tr>
+      <tr>
+        <td>IV surface snapshot</td>
+        <td>Every 60 min</td>
+        <td>9:30–4:00pm ET</td>
+        <td><code>iv_surface_snapshots</code></td>
+        <td>IV surface changes more slowly than prices. Hourly is sufficient to capture the term structure trend during the day without burning API quota.</td>
+      </tr>
+      <tr>
+        <td>EOD summary + baseline refresh</td>
+        <td>Daily, 4:15pm ET</td>
+        <td>Post-market</td>
+        <td><code>ticker_daily_summary</code>, <code>options_volume_baseline</code></td>
+        <td>Baseline must use final EOD volume numbers. Running at 4:15 ensures all intraday activity is captured.</td>
+      </tr>
+      <tr>
+        <td>Follow-through fill</td>
+        <td>Daily, 4:30pm ET</td>
+        <td>Post-market</td>
+        <td><code>signal_catalog</code> (forward returns)</td>
+        <td>Labels need one full trading day to close. 4:30 fills yesterday's 1-day forward return and older signals' 5d/10d returns.</td>
+      </tr>
+      <tr>
+        <td>Historical backfill</td>
+        <td>One-time</td>
+        <td>Setup only</td>
+        <td><code>underlying_intraday_bars</code>, <code>options_chain_snapshots</code>, <code>options_volume_baseline</code></td>
+        <td>Without historical data, the baseline is empty and detection produces no signals. 6–24 months of history enables meaningful ML training.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <br/><br/>
+  <p style="color:var(--muted);font-size:.82em;border-top:1px solid var(--border);padding-top:20px">
+    TOS MCP Server — Data Model Guide · Generated 2026-06-07 · All data from Charles Schwab Trader API
+  </p>
+
+</main>
+
+<script>
+  mermaid.initialize({
+    startOnLoad: true,
+    theme: 'dark',
+    themeVariables: {
+      background: '#161b22',
+      mainBkg: '#1c2333',
+      nodeBorder: '#30363d',
+      clusterBkg: '#1c2333',
+      titleColor: '#e6edf3',
+      edgeLabelBackground: '#161b22',
+      lineColor: '#8b949e',
+      primaryColor: '#1c2333',
+      primaryTextColor: '#e6edf3',
+      primaryBorderColor: '#30363d',
+      secondaryColor: '#0d1117',
+      tertiaryColor: '#1c2333',
+    },
+    flowchart: { curve: 'basis', padding: 20 },
+    sequence: { actorMargin: 50 }
+  });
+
+  // Highlight active sidebar link on scroll
+  const sections = document.querySelectorAll('section[id], h2[id], h3[id]');
+  const links = document.querySelectorAll('.sidebar a');
+
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        links.forEach(l => l.classList.remove('active'));
+        const active = document.querySelector(`.sidebar a[href="#${entry.target.id}"]`);
+        if (active) active.classList.add('active');
+      }
+    });
+  }, { rootMargin: '-20% 0px -75% 0px' });
+
+  sections.forEach(s => observer.observe(s));
+</script>
+
+</body>
+</html>
